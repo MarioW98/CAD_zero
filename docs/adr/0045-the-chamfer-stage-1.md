@@ -548,6 +548,27 @@ corpo supersede quanto il singolo), e la guardia della pass 2 guadagna
 i chamfer (i documenti solo-feature si ri-materializzano). Il
 picker resta a m6.
 
+**LANDING (G6 m6, 2026-12-15):** la porta UI landed per intero —
+`chamfer_admission`/`chamfer_admission_multi` (il dry run dello stampo
+fillet: la scratch probe mai installata, il verdetto le parole del
+kernel verbatim, l'operando nominato), `set_chamfer_setback`/
+`set_chamfer_multi_setback` (l'edit class-1 silenzioso, la catena
+downstream UNA definizione per entrambe le specie), i bindings py (i
+campi del nodo e le otto porte Scene), il picker (chamfer_dialog sullo
+stampo fillet_dialog: le righe i nomi propri del kernel, il verdetto su
+ogni riga prima di ogni Apply — i quattro verticali IN CLASSE, gli
+otto del ring OUT con la causa propria della catena sul box puro, la
+legge del setback dichiarata sulla contemporanea), il pannello (lo
+setback editabile, i conteggi e il volume dal modulo report, i nomi
+nati matchati strutturalmente, il rifiuto lo stato visibile CHE!), il
+report (il gate aperto alle specie chamfer, le tavole il consumatore
+m2/m3), il click-test d'uscita compiuto nel workbench: IL CUBO A
+DODICI SPIGOLI SMUSSATO, GLI ANGOLI CHIUSI A PUNTA, il pannello che
+dice 5.75 a d=0.5, il report che dice 32/48/18. Il gap onesto che il
+morso dichiara (il fillet lo condivide verbatim): l'undo di una delete
+ripristina l'operando ma non re-runa le feature che lo consumano — la
+fase F, la sede registrata.
+
 ### D8. La stima dei morsi — ciascuno col suo rischio dichiarato
 
 Le unità di lavoro, contate alla scala della casa (i morsi del fillet
