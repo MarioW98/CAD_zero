@@ -289,7 +289,10 @@ class MainWindow(QMainWindow):
         # produces the prism operation node (ADR-0030 D5.5/D5.6);
         # Fillet consumes an EDGE BY NAME and substitutes the flank in
         # its place (ADR-0039 D6 rung 5 — the first exact-side feature
-        # reachable from the workbench).
+        # reachable from the workbench); Chamfer consumes an EDGE BY
+        # NAME the same gesture one feature over — the flat bevel and
+        # the miter (ADR-0045 D8.6, G6 m6: the second exact-side
+        # feature reachable from the workbench).
         feature_menu = self.menuBar().addMenu("&Feature")
         self._extrude_action = QAction("&Extrude...", self)
         self._extrude_action.triggered.connect(self.on_extrude)
@@ -297,6 +300,9 @@ class MainWindow(QMainWindow):
         self._fillet_action = QAction("F&illet...", self)
         self._fillet_action.triggered.connect(self.on_fillet)
         feature_menu.addAction(self._fillet_action)
+        self._chamfer_action = QAction("Cha&mfer...", self)
+        self._chamfer_action.triggered.connect(self.on_chamfer)
+        feature_menu.addAction(self._chamfer_action)
 
         # ----- Constraints menu (G4 m3, ADR-0040 D4) -----
         # THE SELECTION-DRIVEN MENU, the registry pattern: the actions
@@ -682,6 +688,158 @@ class MainWindow(QMainWindow):
             execute()
         return state["node_id"]
 
+    def on_chamfer(self) -> None:
+        """Feature → Chamfer (ADR-0045 D8.6, G6 m6): the edge picker
+        — the operand's NAMED edges from the kernel's own query, the
+        reference shown CHARACTER FOR CHARACTER, the setback the
+        authored parameter. The rows DECLARE before every Apply (the
+        admission dry run — the same discovery, the same dispatch,
+        the same kernel admission the Apply walks, nothing
+        installed); the application is ONE undo command; every
+        refusal is the kernel's own words with the bound carried."""
+        if not self._has_kernel:
+            QMessageBox.warning(self, "No kernel",
+                                "C++ kernel not available.")
+            return
+        from .chamfer_dialog import ChamferDialog
+        dialog = ChamferDialog(
+            self._scene, self._selected_node_id,
+            apply_route=self._apply_chamfer,
+            apply_route_multi=self._apply_chamfer_multi, parent=self)
+        dialog.exec()
+
+    def _apply_chamfer_multi(self, entries, name_hint: str = "") -> int:
+        """The dialog's CONTEMPORANEA Apply route (G6 m6, ADR-0045
+        D7.1): the multi chamfer node created from the edge->setback
+        map, ONE undo command — id-stable on the redo (the
+        restore_chamfer_multi_node door, the single's own pattern).
+        A refusal raises THROUGH the command (nothing pushed,
+        nothing written, the scene untouched); the dialog quotes the
+        words. The operand's mesh steps aside (the single's own
+        pattern).
+        """
+        state = {"node_id": None, "operand_id": None}
+
+        def execute():
+            if state["node_id"] is None:
+                nid = self._scene.add_chamfer_multi_node(
+                    "", entries)
+            else:
+                # Redo: the feature returns with its ORIGINAL id
+                # (id-stable, ADR-0027 D2 — references never rebind).
+                nid = self._scene.restore_chamfer_multi_node(
+                    state["node_id"], "", entries)
+            state["node_id"] = nid
+            node = self._scene.get_node(nid)
+            name = node.name if node is not None else "ChamferMulti"
+            # The operand steps aside — the contemporanea's own body
+            # shown (the single's hiding pattern; the discovery's own
+            # answer).
+            operand_id = node.chamfer_operand_id if node is not None else 0
+            if operand_id:
+                state["operand_id"] = operand_id
+                self._scene.set_visible(operand_id, False)
+            setback = entries[0][1] if entries else 0.0
+            self._node_params[nid] = {"setback": float(setback)}
+            self._node_types[nid] = "feat_chamfer_multi"
+            item = QTreeWidgetItem([name, "CHE\u00d7"])
+            item.setData(0, Qt.UserRole, nid)
+            self._feature_tree.addTopLevelItem(item)
+            # The new feature is the selection (the panel shows the
+            # recipe's surface — the setback editor rides the row).
+            self._feature_tree.setCurrentItem(item)
+            self._refresh_viewport()
+            self._status.showMessage(
+                f"Created {name} — {len(entries)} spigoli in "
+                "contemporanea", 3000)
+
+        def undo():
+            nid = state["node_id"]
+            if nid is not None and self._scene.remove_node(nid):
+                self._node_params.pop(nid, None)
+                self._node_types.pop(nid, None)
+                self._remove_tree_row(nid)
+                # The operand returns (the single's undo pattern).
+                if state["operand_id"] is not None:
+                    self._scene.set_visible(state["operand_id"], True)
+                self._property_panel.clear()
+                self._refresh_viewport()
+
+        label = ("ChamferMulti {} edge(s)".format(len(entries))
+                 if not name_hint else
+                 "ChamferMulti {} edge(s) [{}]".format(
+                     len(entries), name_hint))
+        if self._command_stack:
+            self._command_stack.push(execute, undo, label)
+        else:
+            execute()
+        return state["node_id"]
+
+    def _apply_chamfer(self, edge_reference: str, setback: float) -> int:
+        """The dialog's Apply route: the chamfer node created from
+        the recipe (the edge-reference STRING verbatim + the setback),
+        ONE undo command — id-stable on the redo (the
+        restore_chamfer_node door, the fillet's own pattern). A
+        refusal raises THROUGH the command (the stack's push destroys
+        the un-executed command — nothing pushed, nothing written,
+        the scene untouched); the dialog quotes the words.
+
+        The operand's mesh steps aside (the fillet's own pattern):
+        the chamfer body REPLACES the operand's in the viewport.
+        The hidden flag is serialized state (round-trips); undo
+        restores it, redo hides again.
+        """
+        state = {"node_id": None, "operand_id": None}
+
+        def execute():
+            if state["node_id"] is None:
+                nid = self._scene.add_chamfer_node("", edge_reference,
+                                                   setback)
+            else:
+                # Redo: the feature returns with its ORIGINAL id
+                # (id-stable, ADR-0027 D2 — references never rebind).
+                nid = self._scene.restore_chamfer_node(
+                    state["node_id"], "", edge_reference, setback)
+            state["node_id"] = nid
+            node = self._scene.get_node(nid)
+            name = node.name if node is not None else "Chamfer"
+            # The operand steps aside — the chamfer's own body shown
+            # (the discovery's own answer, never a parse of the
+            # reference string).
+            operand_id = node.chamfer_operand_id if node is not None else 0
+            if operand_id:
+                state["operand_id"] = operand_id
+                self._scene.set_visible(operand_id, False)
+            self._node_params[nid] = {"setback": float(setback)}
+            self._node_types[nid] = "feat_chamfer"
+            item = QTreeWidgetItem([name, "CHE"])
+            item.setData(0, Qt.UserRole, nid)
+            self._feature_tree.addTopLevelItem(item)
+            # The new feature is the selection (the panel shows the
+            # recipe's surface — the setback editor rides the row).
+            self._feature_tree.setCurrentItem(item)
+            self._refresh_viewport()
+            self._status.showMessage(f"Created {name}", 3000)
+
+        def undo():
+            nid = state["node_id"]
+            if nid is not None and self._scene.remove_node(nid):
+                self._node_params.pop(nid, None)
+                self._node_types.pop(nid, None)
+                self._remove_tree_row(nid)
+                # The operand returns (the fillet's undo pattern).
+                if state["operand_id"] is not None:
+                    self._scene.set_visible(state["operand_id"], True)
+                self._property_panel.clear()
+                self._refresh_viewport()
+
+        if self._command_stack:
+            self._command_stack.push(
+                execute, undo, f"Chamfer {edge_reference}")
+        else:
+            execute()
+        return state["node_id"]
+
     def _setup_statusbar(self) -> None:
         self._status = QStatusBar(self)
         self.setStatusBar(self._status)
@@ -879,6 +1037,22 @@ class MainWindow(QMainWindow):
                 type_label = "FIL×" + (
                     "!" if node.fillet_refusal else "")
                 type_key = "feat_fillet_multi"
+            elif node.kind == "chamfer":
+                # The chamfer's own row (G6 m6, ADR-0045 D3): the
+                # naming plane's three-letter token `che`, the tree's
+                # dispatch vocabulary beside FIL/CSG/FEAT. The recipe
+                # IS the editing surface (the setback), carried below.
+                type_label = "CHE" + (
+                    "!" if node.chamfer_refusal else "")
+                type_key = "feat_chamfer"
+            elif node.kind == "chamfer_multi":
+                # The chamfer contemporanea's own row (G6 m6): the
+                # multi recipe — the edge->setback map, the CHE× label
+                # (the many edges' own mark), the refusal flag the
+                # single's.
+                type_label = "CHE×" + (
+                    "!" if node.chamfer_refusal else "")
+                type_key = "feat_chamfer_multi"
             else:
                 type_label = "Mesh" if node.kind == "mesh" else "SDF"
                 type_key = None
@@ -908,6 +1082,23 @@ class MainWindow(QMainWindow):
                 self._node_types[node.id] = "feat_fillet_multi"
                 self._node_params[node.id] = {
                     "radius": float(node.fillet_multi_radius)}
+                continue
+            if node.kind == "chamfer":
+                # The chamfer recipe's own fields (G6 m6): the setback
+                # the authored parameter, the reference read-only
+                # context (shown by the selection handler below).
+                self._node_types[node.id] = "feat_chamfer"
+                self._node_params[node.id] = {
+                    "setback": float(node.chamfer_setback)}
+                continue
+            if node.kind == "chamfer_multi":
+                # The chamfer contemporanea's own fields (G6 m6): the
+                # uniform setback the panel edits (the uniform edit's
+                # contract — set_chamfer_multi_setback), the entries
+                # read-only context.
+                self._node_types[node.id] = "feat_chamfer_multi"
+                self._node_params[node.id] = {
+                    "setback": float(node.chamfer_multi_setback)}
                 continue
             if op is not None:
                 self._node_types[node.id] = type_key
@@ -1817,6 +2008,8 @@ class MainWindow(QMainWindow):
         is_mesh = False
         is_sketch = False
         is_fillet = False
+        is_chamfer = False
+        chamfer_multi = False
         fillet_multi = False
         node = self._scene.get_node(node_id)
         if node is not None and node.kind == "mesh":
@@ -1838,6 +2031,24 @@ class MainWindow(QMainWindow):
             fillet_multi = True
             fillet_entries = list(node.fillet_multi_entries)
             fillet_name = node.name
+        if node is not None and node.kind == "chamfer":
+            # The chamfer's recipe is the whole node (G6 m6, the
+            # fillet's own pattern one feature over): the
+            # edge-reference STRING and the setback — the body is
+            # derived state, re-materialized by the re-creation's own
+            # find. Snapshot both for the undo.
+            is_chamfer = True
+            chamfer_edge = node.chamfer_edge
+            chamfer_setback = float(node.chamfer_setback)
+            chamfer_name = node.name
+        if node is not None and node.kind == "chamfer_multi":
+            # The chamfer contemporanea's recipe is the whole node
+            # (G6 m6): the edge->setback map — the body derived
+            # state, the re-creation's own find re-materializes it.
+            is_chamfer = True
+            chamfer_multi = True
+            chamfer_entries = list(node.chamfer_multi_entries)
+            chamfer_name = node.name
         if node is not None and node.kind == "sketch":
             # A sketch's recipe is its entity payload AND its
             # constraint list (G4 m4): snapshot both for the
@@ -1924,6 +2135,51 @@ class MainWindow(QMainWindow):
                 self._node_types[new_fid] = "feat_fillet"
                 new_item = QTreeWidgetItem([fillet_name, "FIL"])
                 new_item.setData(0, Qt.UserRole, new_fid)
+                idx = state.get("tree_item_idx")
+                if idx is not None and 0 <= idx <= self._feature_tree.topLevelItemCount():
+                    self._feature_tree.insertTopLevelItem(idx, new_item)
+                else:
+                    self._feature_tree.addTopLevelItem(new_item)
+                self._refresh_viewport()
+                return
+            if is_chamfer and chamfer_multi:
+                # The chamfer contemporanea returns WITH ITS ORIGINAL
+                # ID and its full map (the restore_chamfer_multi_node
+                # door, G6 m6): the re-materialization runs through
+                # the find, the id the tree and the stacked commands
+                # know is the id back.
+                try:
+                    new_cid = self._scene.restore_chamfer_multi_node(
+                        nid, chamfer_name, chamfer_entries)
+                except (ValueError, RuntimeError):
+                    return  # the operand died meanwhile: honest, the
+                            # delete stands
+                self._node_params[new_cid] = {
+                    "setback": float(chamfer_entries[0][1])}
+                self._node_types[new_cid] = "feat_chamfer_multi"
+                item = QTreeWidgetItem([chamfer_name, "CHE\u00d7"])
+                item.setData(0, Qt.UserRole, new_cid)
+                self._feature_tree.addTopLevelItem(item)
+                self._refresh_viewport()
+                return
+            if is_chamfer:
+                # The chamfer returns WITH ITS ORIGINAL ID and its
+                # full recipe (the restore_chamfer_node door, G6 m6 —
+                # the fillet's own pattern one feature over): the
+                # re-materialization runs through the find, the id
+                # the tree and the stacked commands know is the id
+                # back.
+                try:
+                    new_cid = self._scene.restore_chamfer_node(
+                        nid, chamfer_name, chamfer_edge, chamfer_setback)
+                except (ValueError, RuntimeError):
+                    return  # the operand died meanwhile: honest, the
+                            # delete stands
+                self._node_params[new_cid] = {
+                    "setback": chamfer_setback}
+                self._node_types[new_cid] = "feat_chamfer"
+                new_item = QTreeWidgetItem([chamfer_name, "CHE"])
+                new_item.setData(0, Qt.UserRole, new_cid)
                 idx = state.get("tree_item_idx")
                 if idx is not None and 0 <= idx <= self._feature_tree.topLevelItemCount():
                     self._feature_tree.insertTopLevelItem(idx, new_item)
@@ -2234,6 +2490,21 @@ class MainWindow(QMainWindow):
                 it.setText(1, base + "!" if node.operand_missing else base)
             elif node.kind == "fillet":
                 it.setText(1, "FIL!" if node.fillet_refusal else "FIL")
+            elif node.kind == "fillet_multi":
+                it.setText(1,
+                           "FIL\u00d7!" if node.fillet_refusal
+                           else "FIL\u00d7")
+            elif node.kind == "chamfer":
+                # The chamfer rows ride the same surface (G6 m6):
+                # 'CHE' when the re-run answered, 'CHE!' when it
+                # refused — the refusal text the panel shows on
+                # selection, the last good body kept.
+                it.setText(1,
+                           "CHE!" if node.chamfer_refusal else "CHE")
+            elif node.kind == "chamfer_multi":
+                it.setText(1,
+                           "CHE\u00d7!" if node.chamfer_refusal
+                           else "CHE\u00d7")
 
     def on_about(self) -> None:
         # License line: backed by the Apache-2.0 LICENSE at the repo
@@ -2290,6 +2561,17 @@ class MainWindow(QMainWindow):
         if fillet_body is not None:
             return (fillet_body,
                     "the fillet's materialized body (the recipe's "
+                    "re-run, the exact side alone)",
+                    None)
+
+        # The chamfer's own materialization (G6 m6, the same rule one
+        # feature over): read directly, never re-derived; a
+        # kept-last-good body after a refusal is still THE body the
+        # report speaks about (the visible state).
+        chamfer_body = getattr(node, "chamfer_brep", None)
+        if chamfer_body is not None:
+            return (chamfer_body,
+                    "the chamfer's materialized body (the recipe's "
                     "re-run, the exact side alone)",
                     None)
 
@@ -2364,7 +2646,10 @@ class MainWindow(QMainWindow):
         answers. The sdf-kind report does NOT move (its goldens
         pinned); the tables ride the fillet's report alone.
         """
-        if node is None or node.kind not in ("sdf", "fillet"):
+        if node is None or node.kind not in ("sdf", "fillet",
+                                             "chamfer",
+                                             "chamfer_multi",
+                                             "fillet_multi"):
             return None
 
         body, label, extras = self._report_brep_for_node(node)
@@ -2393,6 +2678,9 @@ class MainWindow(QMainWindow):
             # landed for exactly this consumer: the flank's family in
             # the face query, the born wires, the kept names, the
             # honest "-" beside them).
+            text += "\n\n" + report_mod.face_table_text(body)
+            text += "\n\n" + report_mod.edge_table_text(body)
+        if node.kind in ("chamfer", "chamfer_multi"):
             text += "\n\n" + report_mod.face_table_text(body)
             text += "\n\n" + report_mod.edge_table_text(body)
         if extras is not None:
@@ -2434,7 +2722,7 @@ class MainWindow(QMainWindow):
                 "if the scene contains exactly one body, it is used "
                 "automatically.")
             return
-        if node.kind not in ("sdf", "fillet"):
+        if node.kind not in ("sdf", "fillet", "chamfer"):
             kind_word = "a mesh node" if node.kind == "mesh" \
                 else f"a {node.kind} node"
             QMessageBox.warning(
@@ -2566,6 +2854,30 @@ class MainWindow(QMainWindow):
             self._property_panel.set_parameters_and_readonly(
                 node.name, params,
                 self._fillet_readonly_fields(node))
+            return
+        if node.kind == "chamfer":
+            # The chamfer's own surface (G6 m6, ADR-0045 D8.6): the
+            # setback EDITABLE (the authored parameter — the class-1
+            # silent edit route one feature over), the reference
+            # read-only verbatim, the born names beside the geometry,
+            # the counts and the volume from the report module (the
+            # panel says 5.75 at d=0.5 — the closed form's own
+            # answer, never recomputed here), the refusal the visible
+            # state when the re-run refused.
+            params = {"setback": float(node.chamfer_setback)}
+            self._property_panel.set_parameters_and_readonly(
+                node.name, params,
+                self._chamfer_readonly_fields(node))
+            return
+        if node.kind == "chamfer_multi":
+            # The chamfer contemporanea's own surface (G6 m6): the
+            # uniform setback EDITABLE (the uniform edit's contract —
+            # set_chamfer_multi_setback), the entries read-only
+            # context, the rest the single's own rows.
+            params = {"setback": float(node.chamfer_multi_setback)}
+            self._property_panel.set_parameters_and_readonly(
+                node.name, params,
+                self._chamfer_readonly_fields(node))
             return
         # Operation node (ADR-0027 D5): the placement offsets are the
         # editable params; the operand summary (names + ids) and any
@@ -2751,6 +3063,97 @@ class MainWindow(QMainWindow):
                     format(data["volume"], ".9g"), flag)
         return fields
 
+    def _chamfer_readonly_fields(self, node) -> dict:
+        """The chamfer node's read-only panel rows (G6 m6, ADR-0045
+        D8.6 — the _fillet_readonly_fields pattern one feature over):
+        the reference verbatim, the born names beside the geometry,
+        the counts and the volume from the report module (the panel
+        says 5.75 at d=0.5 — V(d) = 8 - 12d^2 + 6d^3, the closed
+        form's own answer through the report module, never
+        recomputed here), the refusal the visible state. Every value
+        is a kernel answer — the born names matched STRUCTURALLY
+        (the shape_id's feature part equals the chamfer node's id),
+        the numbers the report module's.
+
+        The rows LOOK, they do not touch: QLabels rendered by
+        set_parameters_and_readonly, structurally incapable of
+        emitting parameter_changed (the mass rows' own discipline).
+        """
+        fields = {
+            "Kind": ("Chamfer (exact-side feature — the flat bevel "
+                     "and the miter)"),
+            "Edge reference": node.chamfer_edge or "—",
+        }
+        # THE CHAIN DECLARED (the report's own row): the operand the
+        # discovery answered — WHICH body this chamfer consumes,
+        # named, never implied (the fillet's own row one over).
+        if getattr(node, "chamfer_operand_id", 0):
+            operand = self._scene.get_node(node.chamfer_operand_id) \
+                if self._scene is not None else None
+            if operand is not None:
+                if getattr(operand, "kind", "") in (
+                        "fillet", "fillet_multi", "chamfer",
+                        "chamfer_multi"):
+                    fields["Consumes"] = (
+                        "{} (the chain's current state — the previous "
+                        "feature's body)".format(operand.name))
+                else:
+                    fields["Consumes"] = operand.name
+        if node.chamfer_refusal:
+            # The re-run's honest answer: WHAT, WHY, the remedy — the
+            # kernel's own words (the band's bound, the class family,
+            # the class-4 payload when the reference died).
+            fields["REFUSAL"] = node.chamfer_refusal
+        body = getattr(node, "chamfer_brep", None)
+        if body is None:
+            # The creation materializes before installing, and a
+            # refused re-run KEEPS the last good body: the only honest
+            # remainder is a creation-time state the scene never
+            # installs. Declared for the reader, never surfaced mute.
+            fields["Body"] = "n/d — no materialized body"
+            return fields
+        import CAD_0
+        brep_mod = getattr(CAD_0, "brep", None) or CAD_0._CAD_0.brep
+
+        # ---- I NOMI IN SCENA: the born entities, beside the geometry
+        # (the structural match: the born rows' creator IS this node).
+        born_faces = []
+        for i in range(brep_mod.face_count(body)):
+            q = brep_mod.face_query(body, i)
+            if q["shape_id"]["feature"] == node.id:
+                name = q["name"] if q["name"] else "- (honestly unnamed)"
+                born_faces.append("{} [{}]".format(name, q["family"]))
+        if born_faces:
+            fields["Born face(s)"] = "; ".join(born_faces)
+        born_named = []
+        for i in range(brep_mod.edge_count(body)):
+            q = brep_mod.edge_query(body, i)
+            if q["shape_id"]["feature"] != node.id:
+                continue
+            # The seam-wired PAIRS answer ONE logical name each (the
+            # morse-5 rule): the row lists the DISTINCT names,
+            # first-appearance order, never a duplicate for the halves.
+            if q["name"] and q["name"] not in born_named:
+                born_named.append(q["name"])
+        if born_named:
+            fields["Born edge names"] = ", ".join(born_named)
+
+        # ---- The counts and the mass, from the report module (the
+        # one consumer of the mass API and the body query).
+        report_mod = getattr(CAD_0, "report", None)
+        if report_mod is not None:
+            data = report_mod.body_report_data(body)
+            fields["Counts (V/E/F/H)"] = "{}/{}/{}/{}".format(
+                data["V"], data["E"], data["F"], data["H"])
+            fields["χ (V−E+F−H)"] = str(data["chi"])
+            if data["mass_error"] is not None:
+                fields["Volume"] = "n/d — {}".format(data["mass_error"])
+            else:
+                flag = "exact" if data["all_exact"] else "approximated"
+                fields["Volume"] = "{} ({})".format(
+                    format(data["volume"], ".9g"), flag)
+        return fields
+
     def _operation_info_fields(self, node_id: int, op: dict) -> dict:
         """Read-only property-panel fields for an operation node: the
         operand summary (names + ids) and, when dangling, the
@@ -2865,6 +3268,20 @@ class MainWindow(QMainWindow):
             # map re-run through set_fillet_multi_radius — the same
             # silent-edit road, one scene mutation.
             self._push_fillet_multi_radius_command(node_id, value)
+            return
+        if node_type == "feat_chamfer" and name == "setback":
+            # The chamfer's authored parameter (G6 m6, ADR-0045
+            # D7.1 — the class-1 SILENT edit one feature over): the
+            # SAME road the binding travels (the recipe, the find,
+            # ONE scene mutation), never a UI-side rebuild.
+            self._push_chamfer_setback_command(node_id, value)
+            return
+        if node_type == "feat_chamfer_multi" and name == "setback":
+            # The chamfer contemporanea's uniform setback edit (G6
+            # m6, D5.4's own leg): every entry set to the same
+            # value, the whole map re-run through
+            # set_chamfer_multi_setback — the same silent-edit road.
+            self._push_chamfer_multi_setback_command(node_id, value)
             return
 
         old_value = self._node_params[node_id].get(name, 0.0)
@@ -3020,6 +3437,135 @@ class MainWindow(QMainWindow):
             return
         self._on_tree_selection_changed()
 
+    def _push_chamfer_setback_command(self, node_id: int,
+                                      setback: float) -> None:
+        """The setback edit as ONE undo command (G6 m6, the class-1
+        SILENT contract — the _push_fillet_radius_command pattern one
+        feature over): the scene's set_chamfer_setback — the recipe's
+        own field, the reference taken once (the find never
+        re-picks), the re-run answering reference_resolved (the
+        counts fixed for every in-band d) or the refusal text (the
+        last good body KEPT — the visible state). The panel re-routes
+        from the recipe after; NO selection change, NO dialog — the
+        edit is a plain parameter edit."""
+        node = self._scene.get_node(node_id)
+        if node is None or node.kind != "chamfer":
+            return
+        if not (setback > 0.0) or setback != setback:  # <= 0 or NaN
+            self._status.showMessage(
+                f"setback must be finite and > 0, got {setback} — "
+                "the previous value stands", 4000)
+            return
+        old_value = float(node.chamfer_setback)
+
+        def apply(v: float, gesture: bool = False) -> None:
+            answer = self._scene.set_chamfer_setback(node_id, v)
+            self._node_params[node_id]["setback"] = float(v)
+            # The visible state: the tree row's CHE! follows the
+            # re-run's answer, the status bar speaks it.
+            self._refresh_operation_rows()
+            if gesture:
+                self._refresh_viewport_edit()
+            else:
+                self._refresh_viewport()
+            if answer == "reference_resolved":
+                self._mark_modified()
+                self._status.showMessage(
+                    f"Set setback = {v} — the feature re-ran on the "
+                    "new setback (the reference taken once)", 3000)
+            else:
+                # The refusal is the ANSWER (the band's bound, the
+                # class-4 payload): the last good body kept, the
+                # words shown, never a mute failure.
+                self._mark_modified()
+                self._status.showMessage(answer, 8000)
+            # The panel rows re-route from the recipe (the selected
+            # node IS the chamfer when the edit came from its own
+            # editor): the editor's VALUE in place first (the
+            # committing editor must stay alive — the use-after-free
+            # lesson), then the read-only rows rebuilt on the NEXT
+            # loop pass (the deferred-refresh pattern).
+            if self._selected_node_id == node_id:
+                node_now = self._scene.get_node(node_id)
+                if node_now is not None and \
+                        self._property_panel.current_label() == node_now.name:
+                    self._property_panel.update_values(
+                        {"setback": float(node_now.chamfer_setback)})
+                    QTimer.singleShot(
+                        0, self._deferred_chamfer_panel_refresh)
+
+        if self._command_stack:
+            self._command_stack.push(
+                lambda: apply(setback, True), lambda: apply(old_value),
+                f"Set setback = {setback}")
+        else:
+            apply(setback, True)
+
+    def _push_chamfer_multi_setback_command(self, node_id: int,
+                                            setback: float) -> None:
+        """The chamfer contemporanea's UNIFORM setback edit as ONE
+        undo command (G6 m6 — the _push_fillet_multi_radius_command
+        pattern one feature over): set_chamfer_multi_setback — every
+        entry set to the same value, the whole map re-run (the
+        uniform edit's contract). The refusal is the ANSWER (the
+        setback law, the bands): the last good body kept."""
+        node = self._scene.get_node(node_id)
+        if node is None or node.kind != "chamfer_multi":
+            return
+        if not (setback > 0.0) or setback != setback:
+            self._status.showMessage(
+                f"setback must be finite and > 0, got {setback} — "
+                "the previous value stands", 4000)
+            return
+        old_value = float(node.chamfer_multi_setback)
+
+        def apply(v: float, gesture: bool = False) -> None:
+            answer = self._scene.set_chamfer_multi_setback(node_id, v)
+            self._node_params[node_id]["setback"] = float(v)
+            self._refresh_operation_rows()
+            if gesture:
+                self._refresh_viewport_edit()
+            else:
+                self._refresh_viewport()
+            if answer == "reference_resolved":
+                self._mark_modified()
+                self._status.showMessage(
+                    f"Set setback = {v} — the contemporanea re-ran "
+                    "on the new setback", 3000)
+            else:
+                self._mark_modified()
+                self._status.showMessage(answer, 8000)
+            if self._selected_node_id == node_id:
+                node_now = self._scene.get_node(node_id)
+                if node_now is not None and \
+                        self._property_panel.current_label() == node_now.name:
+                    self._property_panel.update_values(
+                        {"setback": float(
+                            node_now.chamfer_multi_setback)})
+                    QTimer.singleShot(
+                        0, self._deferred_chamfer_panel_refresh)
+
+        if self._command_stack:
+            self._command_stack.push(
+                lambda: apply(setback, True), lambda: apply(old_value),
+                f"Set setback = {setback}")
+        else:
+            apply(setback, True)
+
+    def _deferred_chamfer_panel_refresh(self) -> None:
+        """The next-pass panel rebuild for the selected chamfer node
+        (the setback edit's echo — the fillet's own deferred pattern
+        one feature over): the row rebuild happens when the event
+        loop has re-entered and the committing editor's handler has
+        returned; the refresh reads the CURRENT selection at fire
+        time."""
+        if self._selected_node_id is None or self._scene is None:
+            return
+        node = self._scene.get_node(self._selected_node_id)
+        if node is None or node.kind not in ("chamfer", "chamfer_multi"):
+            return
+        self._on_tree_selection_changed()
+
     def _push_operation_offset_command(self, node_id: int,
                                         axis: str, value: float) -> None:
         node = self._scene.get_node(node_id)
@@ -3121,6 +3667,12 @@ class MainWindow(QMainWindow):
         triangles.
         """
         if node.kind == "fillet":
+            return None
+        if node.kind == "chamfer":
+            # The chamfer keeps the fillet's own selection surface
+            # (G6 m6): picked through the tree (the recipe's rows
+            # and the report), while the viewport highlight follows
+            # the tree selection through the node's own triangles.
             return None
         if node.kind != "mesh":
             b = node.body.bounds()

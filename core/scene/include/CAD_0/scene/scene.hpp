@@ -3871,6 +3871,212 @@ public:
         return id;
     }
 
+    // THE SETBACK EDIT (G6 m6, the panel's own door — the class-1
+    // SILENT edit one feature over, the set_fillet_radius pattern):
+    // ONE scene mutation, the recipe's own field (the reference
+    // taken once — the find never re-picks), the re-run answering
+    // through the find. Returns "reference_resolved" when the
+    // feature re-ran (the counts fixed for every in-band d), the
+    // refusal text when it did not (the visible state, the last
+    // good body kept). THE DOWNSTREAM CHAIN re-runs with it (the
+    // single's own discipline, both species' operands walked).
+    std::string set_chamfer_setback(std::uint32_t id, double setback) {
+        SceneNode* n = get_node_mut(id);
+        if (n == nullptr || !n->chamfer.has_value())
+            throw std::invalid_argument(
+                "Scene::set_chamfer_setback: node " +
+                std::to_string(id) +
+                " is not a chamfer feature");
+        if (!(setback > 0.0) || !std::isfinite(setback))
+            throw std::invalid_argument(
+                "Scene::set_chamfer_setback: the setback must be "
+                "finite and > 0");
+        n->chamfer->setback = setback;
+        std::vector<SceneNode*> live;
+        live.reserve(nodes_.size());
+        for (SceneNode& m : nodes_) live.push_back(&m);
+        if (attach_chamfer(*n, live, nullptr)) {
+            mark_dirty(id);
+            // THE DOWNSTREAM CHAIN (the set_fillet_radius discipline
+            // one feature over): every LATER feature of either
+            // species whose operand chain reaches the edited node
+            // re-runs — the DAG discipline, the edited body changed.
+            rerun_downstream_features(live, id);
+            return "reference_resolved";
+        }
+        mark_dirty(id);
+        return n->chamfer_refusal;
+    }
+
+    // THE UNIFORM SETBACK EDIT (G6 m6, the contemporanea's panel
+    // door — the set_fillet_multi_radius pattern one feature over):
+    // ONE scene mutation, EVERY entry's setback set to the same
+    // value, the whole contemporanea re-run — the partials keep
+    // their shape, the full cube lands the same 32/48/18 with the
+    // volume V(d) = 8 - 12d^2 + 6d^3 at the new setback. Returns
+    // "reference_resolved" or the refusal text (the visible state,
+    // the last good body kept).
+    std::string set_chamfer_multi_setback(std::uint32_t id,
+                                          double setback) {
+        SceneNode* n = get_node_mut(id);
+        if (n == nullptr || !n->chamfer_multi.has_value())
+            throw std::invalid_argument(
+                "Scene::set_chamfer_multi_setback: node " +
+                std::to_string(id) +
+                " is not a chamfer contemporanea feature");
+        if (!(setback > 0.0) || !std::isfinite(setback))
+            throw std::invalid_argument(
+                "Scene::set_chamfer_multi_setback: the setback must "
+                "be finite and > 0");
+        for (brep::MultiChamferEntry& e :
+             n->chamfer_multi->entries)
+            e.setback = setback;
+        std::vector<SceneNode*> live;
+        live.reserve(nodes_.size());
+        for (SceneNode& m : nodes_) live.push_back(&m);
+        if (attach_chamfer_multi(*n, live, nullptr)) {
+            mark_dirty(id);
+            rerun_downstream_features(live, id);
+            return "reference_resolved";
+        }
+        mark_dirty(id);
+        return n->chamfer_refusal;
+    }
+
+    // ChamferAdmission — the chamfer picker's own verdict (G6 m6,
+    // the FilletAdmission shape one feature over): admitted, the
+    // kernel's own words when refused, the operand the reference
+    // resolves on (id + name — the chain's current state).
+    struct ChamferAdmission {
+        bool admitted{false};
+        std::string reason{};
+        std::uint32_t operand_id{0};
+        std::string operand_name{};
+    };
+
+    // chamfer_admission — THE APPLY'S OWN PATH AS A DRY RUN
+    // (G6 m6, the picker's declaration door, the
+    // fillet_admission pattern one feature over): the same
+    // chain-aware discovery, the same geometric dispatch, the same
+    // kernel admission the Apply walks — WITHOUT the install (a
+    // scratch node, nothing written, no id consumed, no notify).
+    // The wall SAID at the pick surface, never silent: the verdict
+    // is the kernel's own words verbatim (the class families — the
+    // curved edges out by STRUCTURAL signature, the fillet-occupied
+    // corners with their seat; the typed bands with their bounds —
+    // chamfer_setback_exceeds_face with the face's reach, the stage
+    // band's provenance; the VANISHED death with the killer and the
+    // cause), and the operand the reference resolves on is NAMED
+    // (the chain's current state) — the rows declare before every
+    // Apply (ADR-0045 D7.4's own register).
+    ChamferAdmission chamfer_admission(
+        const std::string& edge_reference, double setback) {
+        if (edge_reference.empty() || !(setback > 0.0) ||
+            !std::isfinite(setback))
+            return {false,
+                    "the admission needs a non-empty reference and a "
+                    "finite positive setback (the dialog's own "
+                    "fields).",
+                    0, ""};
+        std::vector<SceneNode*> live;
+        live.reserve(nodes_.size());
+        for (SceneNode& m : nodes_) live.push_back(&m);
+        const FilletDiscovery disc =
+            discover_fillet_operand(live, edge_reference);
+        if (disc.superseded != nullptr)
+            return {false,
+                    "attach_chamfer: " +
+                        chamfer_vanished_words(disc,
+                                               edge_reference),
+                    disc.superseded->id, disc.superseded->name};
+        if (disc.operand == nullptr)
+            return {false,
+                    "attach_chamfer: the recipe's edge-reference '" +
+                        edge_reference +
+                        "' names no edge among the features' exact "
+                        "sides - the reference is the grammar's own "
+                        "form, matched whole against the entity "
+                        "names (never parsed, never an address). "
+                        "Remedy: pick the edge from the operand "
+                        "body's own query (the by-name surface) and "
+                        "re-run.",
+                    0, ""};
+        SceneNode probe;  // the scratch — never installed
+        probe.id = next_id_;
+        probe.kind = NodeKind::Chamfer;
+        probe.chamfer = brep::ChamferRecipe{edge_reference,
+                                           setback};
+        if (attach_chamfer(probe, live, nullptr))
+            return {true, "", disc.operand->id,
+                    disc.operand->name};
+        return {false, probe.chamfer_refusal, disc.operand->id,
+                disc.operand->name};
+    }
+
+    // chamfer_admission_multi — THE CHAMFER CONTEMPORANEA'S OWN
+    // DRY RUN (G6 m6, the fillet_admission_multi pattern one
+    // feature over): the same discovery, the same setback law at
+    // the door (chamfer_corner_setback_mismatch with both values —
+    // the law read at the PICK SURFACE, never at the kernel), the
+    // same machine the Apply walks — WITHOUT the install. THE LAW
+    // DECLARED BEFORE EVERY APPLY: the map's own verdict spoken as
+    // the selection changes, nothing installed, no id consumed.
+    ChamferAdmission chamfer_admission_multi(
+        const std::vector<std::pair<std::string, double>>&
+            entries) {
+        if (entries.empty())
+            return {false,
+                    "the admission needs at least one entry (the "
+                    "edge->setback map, one pair per spigolo).",
+                    0, ""};
+        for (const auto& [ref, setback] : entries) {
+            if (ref.empty() || !(setback > 0.0) ||
+                !std::isfinite(setback))
+                return {false,
+                        "the admission needs non-empty references "
+                        "and finite positive setbacks (the dialog's "
+                        "own fields).",
+                        0, ""};
+        }
+        for (std::size_t i = 0; i < entries.size(); ++i)
+            for (std::size_t j = i + 1; j < entries.size(); ++j)
+                if (entries[i].first == entries[j].first)
+                    return {false,
+                            "the map declares the edge '" +
+                                entries[i].first +
+                                "' twice - the edge->setback map "
+                                "is a MAP: one entry per spigolo.",
+                            0, ""};
+        std::vector<SceneNode*> live;
+        live.reserve(nodes_.size());
+        for (SceneNode& m : nodes_) live.push_back(&m);
+        // The operand named from the FIRST resolvable entry (the
+        // verdict's own courtesy; the machine names any
+        // disagreement itself).
+        const FilletDiscovery d0 = discover_fillet_operand(
+            live, entries.front().first);
+        const std::uint32_t op_id =
+            d0.superseded != nullptr
+                ? d0.superseded->id
+                : (d0.operand != nullptr ? d0.operand->id : 0);
+        const std::string op_name =
+            d0.superseded != nullptr
+                ? d0.superseded->name
+                : (d0.operand != nullptr ? d0.operand->name : "");
+        SceneNode probe;  // the scratch — never installed
+        probe.id = next_id_;
+        probe.kind = NodeKind::ChamferMulti;
+        brep::MultiChamferRecipe recipe;
+        recipe.entries.reserve(entries.size());
+        for (const auto& [ref, setback] : entries)
+            recipe.entries.push_back(
+                brep::MultiChamferEntry{ref, setback});
+        probe.chamfer_multi = std::move(recipe);
+        if (attach_chamfer_multi(probe, live, nullptr))
+            return {true, "", op_id, op_name};
+        return {false, probe.chamfer_refusal, op_id, op_name};
+    }
+
     // THE UNIFORM RADIUS EDIT (the m6 silent edit one recipe over,
     // D5.4's own leg): ONE scene mutation, EVERY entry's radius set
     // to the same value, the whole contemporanea re-run — the
@@ -3949,6 +4155,63 @@ public:
         std::uint32_t operand_id{0};
         std::string operand_name{};
     };
+
+    // rerun_downstream_features — THE DOWNSTREAM CHAIN, one
+    // definition (G6 m6): every LATER feature of either species
+    // (fillet, fillet_multi, chamfer, chamfer_multi) whose operand
+    // chain reaches the edited node re-runs — the DAG discipline,
+    // the set_fillet_radius/set_fillet_multi_radius loop extracted
+    // and widened to both species' operands (a chamfer consuming a
+    // fillet's body re-runs when that fillet's radius moves, and
+    // the other way around — the mixed chain the m5 machine built,
+    // its edit leg the same definition). A downstream refusal is
+    // its own node's VISIBLE state: the last good body kept, the
+    // reason on its own row.
+    void rerun_downstream_features(
+        const std::vector<SceneNode*>& live,
+        std::uint32_t edited_id) {
+        for (SceneNode& m : nodes_) {
+            const bool m_feature =
+                m.fillet.has_value() || m.fillet_multi.has_value() ||
+                m.chamfer.has_value() || m.chamfer_multi.has_value();
+            const SceneNode* self = &m;
+            // The edited node itself re-ran already (the caller's
+            // own attach); only the DOWNSTREAM legs walk here.
+            if (!m_feature || self->id == edited_id) continue;
+            bool reaches = false;
+            std::size_t guard = 0;
+            const SceneNode* cur = self;
+            while (cur != nullptr && guard++ <= nodes_.size()) {
+                const bool cur_feature =
+                    cur->fillet.has_value() ||
+                    cur->fillet_multi.has_value() ||
+                    cur->chamfer.has_value() ||
+                    cur->chamfer_multi.has_value();
+                if (!cur_feature) break;
+                const std::uint32_t up =
+                    cur->chamfer.has_value() ||
+                            cur->chamfer_multi.has_value()
+                        ? cur->chamfer_operand_id
+                        : cur->fillet_operand_id;
+                if (up == 0) break;
+                if (up == edited_id) {
+                    reaches = true;
+                    break;
+                }
+                cur = find_node(live, up);
+            }
+            if (!reaches) continue;
+            if (m.chamfer_multi.has_value())
+                attach_chamfer_multi(m, live, nullptr);
+            else if (m.chamfer.has_value())
+                attach_chamfer(m, live, nullptr);
+            else if (m.fillet_multi.has_value())
+                attach_fillet_multi(m, live, nullptr);
+            else
+                attach_fillet(m, live, nullptr);
+            mark_dirty(m.id);
+        }
+    }
 
     FilletAdmission fillet_admission(const std::string& edge_reference,
                                      double radius) {

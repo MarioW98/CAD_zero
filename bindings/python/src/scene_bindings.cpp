@@ -285,7 +285,87 @@ void bind_scene(nb::module_& m) {
             "(set_fillet_multi_radius) sets EVERY entry to the same\n"
             "value — the authored map's mixed radii (the partial\n"
             "world of D7.3) are the file's own; the editor speaks\n"
-            "the uniform contract.");;
+            "the uniform contract.")
+        // ---- The chamfer feature's recipe surface (G6 m6, ADR-0045
+        // D7.4 — the picker and the bindings this morse's own door).
+        // The RECIPE rides the node as named fields (the
+        // edge-reference STRING verbatim + the setback its own
+        // typed field), the materialized body is DERIVED state
+        // (chamfer_brep — the chain's current state, a refused
+        // re-run keeps the last good body), the refusal the honest
+        // absence record, the operand the discovery's own answer.
+        .def_prop_ro("chamfer_edge",
+            [](const scene::SceneNode& n) {
+                return n.chamfer ? n.chamfer->edge_reference
+                                 : std::string{};
+            },
+            "The chamfer recipe's edge-reference, the STRING\n"
+            "verbatim (the grammar's own form, character for\n"
+            "character) — empty for non-chamfer nodes.")
+        .def_prop_ro("chamfer_setback",
+            [](const scene::SceneNode& n) {
+                return n.chamfer ? n.chamfer->setback : 0.0;
+            },
+            "The chamfer recipe's setback (the uniform retreat d,\n"
+            "its own typed field). 0.0 for non-chamfer nodes.")
+        .def_prop_ro("chamfer_operand_id",
+            [](const scene::SceneNode& n) {
+                return n.chamfer_operand_id;
+            },
+            "The scene id of the operand node the chamfer recipe\n"
+            "consumed — the discovery's own answer, lodged beside\n"
+            "the body (derived state: re-discovered at load, never\n"
+            "serialized). 0 for non-chamfer nodes and refusals\n"
+            "before the find.")
+        .def_prop_ro("chamfer_brep",
+            [](const scene::SceneNode& n) -> const brep::BRepBody* {
+                return n.chamfer_body.get();
+            },
+            nb::rv_policy::reference_internal,
+            "The chamfer's materialized exact body (an opaque\n"
+            "CAD_0.bridge.BRepBody) or None — the last good body\n"
+            "kept when the re-run refused; inspect via\n"
+            "CAD_0.brep.face_query.")
+        .def_prop_ro("chamfer_refusal",
+            [](const scene::SceneNode& n) {
+                return n.chamfer_refusal;
+            },
+            "The actionable reason the chamfer's re-run refused\n"
+            "(empty string when it did not): the kernel's own words\n"
+            "verbatim — the class families, the typed bands with\n"
+            "their bounds, the VANISHED death with the killer —\n"
+            "never a mute 'not found'.")
+        // The contemporanea's multi recipe read as VALUES (the
+        // fillet's own shape one feature over): the entries list
+        // (the edge->setback map, the authored order) and the
+        // uniform setback the panel edits.
+        .def_prop_ro("chamfer_multi_entries",
+            [](const scene::SceneNode& n) {
+                std::vector<std::pair<std::string, double>> out;
+                if (n.chamfer_multi)
+                    for (const brep::MultiChamferEntry& e :
+                         n.chamfer_multi->entries)
+                        out.emplace_back(e.edge_reference,
+                                         e.setback);
+                return out;
+            },
+            "The chamfer contemporanea's entries — a list of\n"
+            "(edge, setback) pairs, the references the grammar's\n"
+            "own form verbatim, the authored order (the vertical\n"
+            "passage replays in it). Empty for non-multi nodes.")
+        .def_prop_ro("chamfer_multi_setback",
+            [](const scene::SceneNode& n) {
+                if (!n.chamfer_multi ||
+                    n.chamfer_multi->entries.empty())
+                    return 0.0;
+                return n.chamfer_multi->entries.front().setback;
+            },
+            "The uniform setback edit's subject: the FIRST entry's\n"
+            "setback (0.0 for non-multi nodes). The uniform edit\n"
+            "(set_chamfer_multi_setback) sets EVERY entry to the\n"
+            "same value — the authored map's mixed setbacks (the\n"
+            "partial world of the free verticals) are the file's\n"
+            "own; the editor speaks the uniform contract.");;
 
     // ---- Parametric builder registry (single source of truth) -----------
     //
@@ -1187,6 +1267,197 @@ void bind_scene(nb::module_& m) {
              "kernel's bounds), the operand the map resolves on "
              "either way. Never raises — the verdict is the value "
              "(the rows' own contract).")
+        // ---- The chamfer's scene surface (G6 m6, ADR-0045 D7.4: the
+        // picker and the bindings this morse's own door) --------------
+        // add_chamfer_node creates the feature from the recipe (the
+        // edge-reference STRING verbatim + the setback, named
+        // fields): the operand is DISCOVERED by the find (the
+        // genealogy implicit in the chain, never a stored address).
+        // Creation refuses loudly (RuntimeError) on a dead
+        // reference, an out-of-class operand or the typed bands —
+        // no node, no id consumed. set_chamfer_setback is the
+        // class-1 SILENT edit: ONE scene mutation, the re-run
+        // answers through the find. chamfer_admission is the
+        // Apply's own path as a DRY RUN — the picker's declaration
+        // door (the rows declare before every Apply, D7.4's own
+        // register): the verdict is the kernel's own words verbatim,
+        // the operand named, nothing installed.
+        .def("add_chamfer_node",
+             [](scene::Scene& s, const std::string& name,
+                const std::string& edge, double setback) {
+                 brep::ChamferRecipe r;
+                 r.edge_reference = edge;
+                 r.setback = setback;
+                 return s.add_chamfer_node(name, std::move(r));
+             },
+             nb::arg("name"), nb::arg("edge"), nb::arg("setback"),
+             "Create a chamfer feature node from the recipe (the\n"
+             "edge-reference string verbatim + the setback, the\n"
+             "uniform retreat d). The operand is discovered by the\n"
+             "find across the features' exact sides. Returns the\n"
+             "new node id; raises RuntimeError for every refusal\n"
+             "(diagnosis + remedy).")
+        .def("restore_chamfer_node",
+             [](scene::Scene& s, std::uint32_t node_id,
+                const std::string& name,
+                const std::string& edge, double setback) {
+                 brep::ChamferRecipe r;
+                 r.edge_reference = edge;
+                 r.setback = setback;
+                 return s.restore_chamfer_node(node_id, name,
+                                               std::move(r));
+             },
+             nb::arg("node_id"), nb::arg("name"), nb::arg("edge"),
+             nb::arg("setback"),
+             "Re-create a chamfer feature node with a PINNED id\n"
+             "(command redo of the application, the undo of a\n"
+             "deletion — the restore pattern): the recipe\n"
+             "re-materializes through the find, the id the tree and\n"
+             "the stacked commands know is the id back. Raises\n"
+             "RuntimeError if the id is in use (never a silent\n"
+             "rebind) and ValueError/RuntimeError for every kernel\n"
+             "refusal (diagnosis + remedy verbatim).")
+        .def("set_chamfer_setback",
+             [](scene::Scene& s, std::uint32_t node_id,
+                double setback) {
+                 return s.set_chamfer_setback(node_id, setback);
+             },
+             nb::arg("node_id"), nb::arg("setback"),
+             "Edit the chamfer's setback (the class-1 SILENT edit,\n"
+             "one scene mutation): returns 'reference_resolved'\n"
+             "when the feature re-ran, or the refusal text when it\n"
+             "did not (the last good body kept — the visible\n"
+             "state). The DOWNSTREAM chain re-runs with it (every\n"
+             "later feature of either species consuming this body).")
+        .def("chamfer_admission",
+             [](scene::Scene& s, const std::string& edge_reference,
+                double setback) {
+                 const auto a = s.chamfer_admission(edge_reference,
+                                                   setback);
+                 nb::dict out;
+                 out["admitted"] = a.admitted;
+                 out["reason"] = a.reason;
+                 out["operand_id"] = a.operand_id;
+                 out["operand_name"] = a.operand_name;
+                 return out;
+             },
+             nb::arg("edge_reference"), nb::arg("setback"),
+             "The chamfer Apply's own path as a DRY RUN (the\n"
+             "picker's declaration door, G6 m6): the same\n"
+             "chain-aware discovery, the same geometric dispatch,\n"
+             "the same kernel admission — nothing installed.\n"
+             "Returns {admitted, reason, operand_id,\n"
+             "operand_name}: the kernel's own words verbatim when\n"
+             "refused (the class families — the curved edges out\n"
+             "by structural signature, the fillet-occupied corners\n"
+             "with their seat; the typed bands with their bounds;\n"
+             "the VANISHED death with the killer named), the\n"
+             "operand the reference resolves on (the chain's\n"
+             "CURRENT STATE) either way.")
+        // The contemporanea's own surface (the fillet's pattern one
+        // feature over): the many-edge recipe — the EDGE->SETBACK
+        // MAP. The SETBACK LAW is read BEFORE any kernel call at
+        // the door (the connected edge-corner graph forces one
+        // setback per component, ADR-0045 D5.4), the derived chain
+        // REPLAYED. The multi admission NEVER raises — the verdict
+        // is the value (the rows' own contract).
+        .def("add_chamfer_multi_node",
+             [](scene::Scene& s, const std::string& name,
+                const std::vector<std::pair<std::string, double>>&
+                    entries) {
+                 brep::MultiChamferRecipe r;
+                 r.entries.reserve(entries.size());
+                 for (const auto& [edge, setback] : entries)
+                     r.entries.push_back(
+                         brep::MultiChamferEntry{edge, setback});
+                 return s.add_chamfer_multi_node(name,
+                                                 std::move(r));
+             },
+             nb::arg("name"), nb::arg("entries"),
+             "Create a chamfer contemporanea feature node from the\n"
+             "recipe (the edge->setback map: a list of (edge,\n"
+             "setback) pairs, the references the grammar's own form\n"
+             "verbatim). The setback law is read BEFORE any kernel\n"
+             "call; the derived chain replays (the verticals\n"
+             "first, then the ring and miter act when the map\n"
+             "declares the ring). Returns the new node id; raises\n"
+             "ValueError/RuntimeError for every refusal (diagnosis\n"
+             "+ remedy).")
+        .def("restore_chamfer_multi_node",
+             [](scene::Scene& s, std::uint32_t node_id,
+                const std::string& name,
+                const std::vector<std::pair<std::string, double>>&
+                    entries) {
+                 brep::MultiChamferRecipe r;
+                 r.entries.reserve(entries.size());
+                 for (const auto& [edge, setback] : entries)
+                     r.entries.push_back(
+                         brep::MultiChamferEntry{edge, setback});
+                 return s.restore_chamfer_multi_node(
+                     node_id, name, std::move(r));
+             },
+             nb::arg("node_id"), nb::arg("name"), nb::arg("entries"),
+             "Re-create a chamfer contemporanea feature node with\n"
+             "a PINNED id (command redo, the restore pattern): the\n"
+             "recipe re-materializes through the find, the id the\n"
+             "tree and the stacked commands know is the id back.\n"
+             "Raises RuntimeError if the id is in use and\n"
+             "ValueError/RuntimeError for every refusal.")
+        .def("set_chamfer_multi_setback",
+             [](scene::Scene& s, std::uint32_t node_id,
+                double setback) {
+                 return s.set_chamfer_multi_setback(node_id,
+                                                    setback);
+             },
+             nb::arg("node_id"), nb::arg("setback"),
+             "Edit the chamfer contemporanea's setback — the\n"
+             "UNIFORM silent edit (every entry's setback set to\n"
+             "the same value, the whole map re-run): returns\n"
+             "'reference_resolved' when the feature re-ran, or the\n"
+             "refusal text when it did not (the last good body\n"
+             "kept, the visible state). The downstream chain\n"
+             "re-runs with it.")
+        .def("chamfer_admission_multi",
+             [](scene::Scene& s,
+                const std::vector<std::pair<std::string, double>>&
+                    entries) {
+                 // THE VERDICT IS THE VALUE, never a throw (the
+                 // rows' own contract — the picker calls this on
+                 // every selection change): even an unexpected
+                 // exception is ANSWERED as the verdict, its own
+                 // words carried, never raised across the binding.
+                 try {
+                     const auto a =
+                         s.chamfer_admission_multi(entries);
+                     nb::dict out;
+                     out["admitted"] = a.admitted;
+                     out["reason"] = a.reason;
+                     out["operand_id"] = a.operand_id;
+                     out["operand_name"] = a.operand_name;
+                     return out;
+                 } catch (const std::exception& e) {
+                     nb::dict out;
+                     out["admitted"] = false;
+                     out["reason"] = std::string(
+                         "chamfer_admission_multi: the dry run "
+                         "itself refused (an implementation "
+                         "defect, loud by design) - ") + e.what();
+                     out["operand_id"] = 0;
+                     out["operand_name"] = std::string("");
+                     return out;
+                 }
+             },
+             nb::arg("entries"),
+             "The chamfer contemporanea's Apply path as a DRY RUN\n"
+             "(the picker's declaration door, the setback law said\n"
+             "BEFORE every Apply): the same discovery, the same\n"
+             "setback law, the same machine — nothing installed.\n"
+             "Returns {admitted, reason, operand_id, operand_name}:\n"
+             "the machine's own words verbatim when refused (the\n"
+             "corner's setbacks named with both values, the\n"
+             "indivisibility's counts, the kernel's bounds), the\n"
+             "operand the map resolves on either way. Never raises\n"
+             "— the verdict is the value (the rows' own contract).")
         // ---- The ellipsoid primitive's scene surface (K1 m3) -------
         // add_ellipsoid_node creates the exact-side primitive from
         // the recipe (the semiaxes, named fields — the recipe the
