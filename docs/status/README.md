@@ -64,14 +64,23 @@ what those runs verify, day after day:
   pinned through-hole topology), exact mass properties by the
   divergence theorem with the `all_exact` honesty flag, the report
   and the guide case end-to-end (the D7.5 table, every row PASS).
-- **G2 under way** ([ADR-0033](../adr/0033-g2-exact-booleans-and-first-fillet.md),
-  accepted): **unit 1 of 6 landed** — the analytic SSI table: four
+- **G2 complete — the exact booleans and the first fillet**
+  ([ADR-0033](../adr/0033-g2-exact-booleans-and-first-fillet.md),
+  accepted; [ADR-0038](../adr/0038-the-extended-booleans-act-two.md),
+  [ADR-0039](../adr/0039-the-fillet.md), implemented — the phase's
+  exit CLICK-TESTED 2026-11-08, the G row's own record): the
+  analytic SSI table — four
   typed entries with their derivations as goldens, the p-curves
   typed in both domains, the degenerates pinned, the table boundary
   DECIDED (option (i): the table is the wall — out-of-table pairs
   refused actionably; option (ii) registered priced with its entry
   criterion), all of it queryable from Python
-  (`CAD_0.brep.ssi_query`) before any boolean consumes it.
+  (`CAD_0.brep.ssi_query`) before any boolean consumes it; the
+  extended booleans (ADR-0038: the blind family, the crossed
+  corners, the orientation-decoupling — the sphere unit re-queued
+  by name, the queue's own seat) and the rolling-ball fillet
+  (ADR-0039: both v1 classes, the workbench, the click-test's
+  clean re-run) landed whole — the G row carries the record.
 - **Persistent naming** ([ADR-0036](../adr/0036-persistent-naming-and-shape-history.md),
   implemented): the derived name beside the address — factory roots
   named through the role tables, the extrude and the subtract named
@@ -143,7 +152,7 @@ what those runs verify, day after day:
   whose mesh cannot be derived is named on the viewport's
   status log, never dropped in silence. The Debug menu
   reports topology, mass and provenance.
-- **The native format** `.CAD_0` **v0.6.0** ([ADR-0007](../adr/0007-native-format-versioning.md)/[0007a](../adr/0007a-binary-blob-container.md); the v0.5 bump ADR-0040 D3.1/D6, the v0.6 bump ADR-0039 D6 — the rebased one):
+- **The native format** `.CAD_0` **v0.9.0** ([ADR-0007](../adr/0007-native-format-versioning.md)/[0007a](../adr/0007a-binary-blob-container.md); the v0.5 bump ADR-0040 D3.1/D6, the v0.6 bump ADR-0039 D6 — the rebased one; the v0.7 bump ADR-0042 D6, the v0.8 bump ADR-0043 D6.5, the v0.9 bump ADR-0045 D7.2 — the G row's own record):
   recipes as the source of truth, bodies the cache, atomic save,
   transactional load, the migrator chain from v0.1.0, bit-exact
   round-trips, byte-identical goldens — since v0.5 the sketch

@@ -29,7 +29,8 @@
 //      closure arithmetic both sides, the held references resolving
 //      in their D3 classes (Resolved / Vanished — the two the
 //      authored flows produce).
-//   6. SERIALIZATION — the recipe scene saved in v0.7.0, loaded, the
+//   6. SERIALIZATION — the recipe scene saved in the CURRENT native
+//      version (v0.9.0 today, the test version-independent), loaded, the
 //      re-materialized body's chain_digest BIT-IDENTICAL to the
 //      fresh one, the recipe field for field, the bytes of
 //      save(load(x)) == x.
