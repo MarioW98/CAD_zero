@@ -89,6 +89,7 @@ set(CAD_0_TEST_SOURCES
     unit/brep/test_k1_c2a_plus_crossing.cpp
     unit/bridge/test_bridge.cpp
     unit/bridge/test_h2_u4_m2_bvh.cpp
+    unit/property/test_k1_m9_oracle.cpp
     main.cpp
 )
 

@@ -216,6 +216,40 @@ what those runs verify, day after day:
   exemplar was perf3's line 71; perf2 and m8 clean; the two Python
   benches are not compiled code (the rite's own, GPU-bound).
 
+- **The seeded corpus and the differential oracle — K1 m9, the
+  property rows' CI seat** (the 2026-12-24 bite; the campaign's
+  protocol one bite past its closure, the register's own law
+  extended from the document to the data): the TU
+  `tests/unit/property/test_k1_m9_oracle.cpp` (the new
+  `unit/property/` area, the house Prng's own home beside the four
+  suites that already include it) builds a DETERMINISTIC corpus —
+  N = 48 members (boxes, cylinders, spheres), every member
+  reproducible from its (seed, index) through the frozen draw order,
+  the seed PART OF THE TEST (0x4D394301, never the clock), the
+  census fingerprint PINNED (14/17/17, a draw-order drift red by
+  name), the placements off-grid by the declared irrational offset
+  (the bridge family's P2 discipline). The kernel's derived
+  quantities judged on the roads the precedents name: the CLASSICAL
+  closed forms (volume, centroid, the full inertia tensor — the
+  ADR-0034-amended doubles) at 1e-12 relative (the m7 bar; the
+  corpus is double-typed end to end, no float trimming in the
+  path), the hand-rolled MIDPOINT QUADRATURE of the divergence
+  kernel F0 = ∮x·n at the m7 pattern's declared 2e-6 (the grids
+  declared per family with their conditioning — the box and
+  cylinder exact by the rule's own symmetries, the sphere at the
+  m3 2e6-point grid, O(h²) ~4e-7 declared) — ZERO code shared with
+  the kernel's Green machinery, the quadrature in the test — and
+  the TRANSLATION LAW over a second placement per member (the
+  parallel-axis witness, volume and centroid-relative tensor
+  invariant, the U5 precedent one law over the corpus). Every
+  CHECK carries CAPTURE(seed, index) and its INFO names the
+  violated law — a red is a reproducible diagnosis, never a flake.
+  What the CI does not run stays said, not hidden: the corpus is
+  the EXACT path only (the faceted bridge corpus is the bridge
+  family's own territory), and this row's columns are the two the
+  sandbox owns — clang 19, the GL pair and the 3.10 floor RIDE THE
+  CI as ever.
+
 
 ## What does NOT exist yet — said, not hidden
 
