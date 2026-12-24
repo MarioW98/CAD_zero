@@ -164,7 +164,13 @@ what those runs verify, day after day:
   the materialized body derived state rebuilt by the loader's pass 2
   (a v0.4-declaring file and a v0.5-declaring file are each refused
   at the version door with their remedies; the older files keep
-  walking the chain).
+  walking the chain). Since the version-gate bite the version
+  sentences themselves are GATED — the TU that reads kNativeVersion
+  and refuses the stale sentence (`tests/unit/io/test_version_gate.cpp`,
+  the 2026-11-20 audit's §6 and the 2026-12-23 truth audit's F6
+  injunctions, both paid): a bump that leaves this bullet, the
+  vetrina's README sentences or the CONTRIBUTING cell behind is
+  RED — the drift cannot land in silence.
 
 - **The benchmark verdicts — the perf rows' CI seat** (since the
   2026-11-15 correttiva, the maintainer's local GCC-13 red): the

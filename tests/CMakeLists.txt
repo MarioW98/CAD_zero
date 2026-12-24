@@ -27,6 +27,7 @@ set(CAD_0_TEST_SOURCES
     unit/io/test_obj.cpp
     unit/io/test_threemf.cpp
     unit/io/test_native.cpp
+    unit/io/test_version_gate.cpp
     unit/io/test_g5_m5_the_door.cpp
     unit/io/test_g6_m5_the_door.cpp
     unit/scene/test_builders.cpp
