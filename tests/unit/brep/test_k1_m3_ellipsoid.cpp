@@ -1141,6 +1141,9 @@ TEST_CASE("K1 m3 SSI the remaining walls: sphere, torus, cone against "
     const SsiResult rco = ssi_query(*cone, 0, *el, 0, kTol);
     REQUIRE(rco.kind == SsiResult::Kind::OutOfTable);
     CHECK(rco.message.find("cone×ellipsoid") != std::string::npos);
-    CHECK(rco.message.find("REGISTERED") != std::string::npos);
-    CHECK(rco.message.find("no writer") != std::string::npos);
+    // K1 m10, ADR-0046 D4: the cone's writer EXISTS (the pre-writer
+    // era's 'no writer' retired with it) — the pair is REGISTERED as
+    // the quartic class, outside the landed table by name.
+    CHECK(rco.message.find("outside the landed table") !=
+          std::string::npos);
 }

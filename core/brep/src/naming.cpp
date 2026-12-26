@@ -26,6 +26,7 @@ const char* kind_token(FeatureKind k) noexcept {
     case FeatureKind::Fillet:   return "fil";
     case FeatureKind::Ellipsoid: return "elp";
     case FeatureKind::Chamfer:  return "che";
+    case FeatureKind::Cone:     return "con";
     }
     return "box";  // unreachable — all enum cases handled above
 }

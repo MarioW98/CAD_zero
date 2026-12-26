@@ -246,7 +246,7 @@ enum class NodeKind : std::uint8_t {
               // a name parsed). The naming plane rides the kernel's
               // che tables (ChamferNaming's own context);
               // "chamfer" in the dispatch.
-    ChamferMulti // the chamfer's CONTEMPORANEA (G6 m5, ADR-0045
+    ChamferMulti, // the chamfer's CONTEMPORANEA (G6 m5, ADR-0045
               // D7.1): the many-edge recipe — the EDGE→SETBACK MAP
               // (brep::MultiChamferRecipe, one entry per consumed
               // spigolo, named fields, the authored order). The
@@ -264,7 +264,16 @@ enum class NodeKind : std::uint8_t {
               // wall the last line, its words unchanged).
               // "chamfer_multi" in the dispatch; the naming plane
               // rides the single's che.
-};
+    Cone,   // the cone primitive (K1 m10, ADR-0046 D6): the
+          // five-dash family's exact-side PRIMITIVE — the recipe
+          // the census's serialization dash demanded (brep::ConeRecipe
+          // — base_radius + height, named fields), the materialized
+          // body DERIVED state rebuilt by the same pass
+          // (attach_cone — creation and the loader's pass 2), no
+          // SDF twin (the fillet's own declaration two kinds over).
+          // FeatureKind `con` in the naming plane; "cone" in the
+          // dispatch.
+    };
 
 // The kind's name, for error messages ("must be a sketch-kind node").
 inline std::string node_kind_name(NodeKind k) {
@@ -277,6 +286,7 @@ inline std::string node_kind_name(NodeKind k) {
     case NodeKind::Ellipsoid: return "ellipsoid";
     case NodeKind::Chamfer: return "chamfer";
     case NodeKind::ChamferMulti: return "chamfer_multi";
+    case NodeKind::Cone: return "cone";
     }
     return "?";
 }
@@ -454,6 +464,19 @@ struct SceneNode {
     // fillet's declaration one kind over).
     std::optional<brep::EllipsoidRecipe> ellipsoid;
     std::unique_ptr<brep::BRepBody> ellipsoid_body;
+
+    // ---- The cone primitive (K1 m10, ADR-0046 D6) -------------------
+    // The five-dash family's exact-side PRIMITIVE: the payload is
+    // the RECIPE alone (brep::ConeRecipe — base_radius + height,
+    // named fields), the materialized exact body DERIVED state
+    // rebuilt by the same pass (attach_cone — creation and the
+    // loader's pass 2), never serialized. No operands, no
+    // discovery, no refusal path: the value class (finite, > 0)
+    // is the only gate, validated at creation and at the loader's
+    // own door. No SDF twin (the fillet's own declaration, the
+    // ellipsoid's one kind over).
+    std::optional<brep::ConeRecipe> cone;
+    std::unique_ptr<brep::BRepBody> cone_body;
 
     // ---- THE TAVOLA'S LODGING (the morse-5 register's item 7, the
     // deferred item ADR-0036 D6 registered for "the first scene-side
@@ -681,14 +704,17 @@ inline DisplaySourceSnapshot snapshot_display_source(const SceneNode& n) {
     case NodeKind::FilletMulti:
     case NodeKind::Chamfer:
     case NodeKind::ChamferMulti:
-    case NodeKind::Ellipsoid: {
+    case NodeKind::Ellipsoid:
+    case NodeKind::Cone: {
         const brep::BRepBody* src =
             n.kind == NodeKind::Ellipsoid
                 ? n.ellipsoid_body.get()
-                : (n.kind == NodeKind::Chamfer ||
-                           n.kind == NodeKind::ChamferMulti
-                       ? n.chamfer_body.get()
-                       : n.fillet_body.get());
+                : (n.kind == NodeKind::Cone
+                       ? n.cone_body.get()
+                       : (n.kind == NodeKind::Chamfer ||
+                                  n.kind == NodeKind::ChamferMulti
+                              ? n.chamfer_body.get()
+                              : n.fillet_body.get()));
         if (src != nullptr) {
             s.exact = brep::clone_body(*src);
         }
@@ -736,7 +762,8 @@ inline DisplayDerivation derive_display_mesh(
     case NodeKind::FilletMulti:
     case NodeKind::Chamfer:
     case NodeKind::ChamferMulti:
-    case NodeKind::Ellipsoid: {
+    case NodeKind::Ellipsoid:
+    case NodeKind::Cone: {
         if (s.exact == nullptr)
             break; // the refused/null body: the update_meshes skip
         brep::TessellationOptions opts;
@@ -1189,6 +1216,18 @@ inline FilletDiscovery discover_fillet_operand(
 inline void attach_ellipsoid(SceneNode& n) {
     n.ellipsoid_body = brep::make_ellipsoid(
         n.ellipsoid->equatorial_radius, n.ellipsoid->polar_semiaxis,
+        {}, geometry::FeatureId{n.id});
+}
+
+// attach_cone — the five-dash family's own materialization (K1
+// m10, ADR-0046 D6): ONE definition for creation and the loader's
+// pass 2, the attach_ellipsoid pattern — the recipe's two numbers
+// and the factory. The node's own id is the feature (the naming
+// plane's creator part, 'con#<id>'), the body the exact cone
+// ALONE.
+inline void attach_cone(SceneNode& n) {
+    n.cone_body = brep::make_cone(
+        n.cone->base_radius, n.cone->height,
         {}, geometry::FeatureId{n.id});
 }
 
@@ -3491,6 +3530,40 @@ public:
         return nodes_.back().id;
     }
 
+    // The cone primitive's own creation (K1 m10, ADR-0046 D6):
+    // the ellipsoid's own form one kind over — the value class
+    // validated LOUDLY (finite, > 0 — the ADR-0029 family, the
+    // loader's own door); the body materialized FIRST, the node
+    // installed after (a refused creation touches nothing). The
+    // name defaults to "Cone_<id>" (the operation rows' own
+    // pattern).
+    std::uint32_t add_cone_node(const std::string& name,
+                                 brep::ConeRecipe recipe) {
+        if (!(recipe.base_radius > 0.0) ||
+            !std::isfinite(recipe.base_radius) ||
+            !(recipe.height > 0.0) || !std::isfinite(recipe.height))
+            throw std::invalid_argument(
+                "Scene::add_cone_node: the recipe's base_radius and "
+                "height must be finite and > 0 (base_radius=" +
+                std::to_string(recipe.base_radius) + ", height=" +
+                std::to_string(recipe.height) +
+                ") - a non-positive or non-finite value degenerates "
+                "the surface (the ADR-0029 family, the typed value "
+                "class, the loader's own door).");
+        SceneNode node;
+        node.id = next_id_;
+        node.kind = NodeKind::Cone;
+        node.cone = std::move(recipe);
+        attach_cone(node);
+        node.id = next_id_++;
+        node.name = name.empty()
+                        ? ("Cone_" + std::to_string(node.id))
+                        : name;
+        nodes_.push_back(std::move(node));
+        notify(SceneChange::NodeAdded, nodes_.back().id);
+        return nodes_.back().id;
+    }
+
     // The radius edit AFTER the load or at any later time: ONE scene
     // mutation, the recipe's own parameter (the class-1 SILENT edit —
     // the reference taken once, the re-run answers through the find;
@@ -4486,12 +4559,14 @@ public:
                 n.kind == NodeKind::FilletMulti ||
                 n.kind == NodeKind::Chamfer ||
                 n.kind == NodeKind::ChamferMulti ||
-                n.kind == NodeKind::Ellipsoid) {
+                n.kind == NodeKind::Ellipsoid ||
+                n.kind == NodeKind::Cone) {
                 // THE EXACT BODIES' DISPLAY MESH (G2-u3 m6-correttiva,
                 // the click-test's defect 1 — "the fillet applied does
                 // not show in the viewport"; the ellipsoid rides the
-                // same road, K1 m3, and the chamfer one feature over,
-                // G6 m5): the exact body tessellated on the exact
+                // same road, K1 m3, the chamfer one feature over,
+                // G6 m5, and the cone the same road one family over,
+                // K1 m10): the exact body tessellated on the exact
                 // bodies' OWN road (brep::tessellate_body — the same
                 // tessellator the bridge and the CSG precedent walk),
                 // never a special render. A refused re-run keeps the
@@ -4502,10 +4577,12 @@ public:
                 const brep::BRepBody* exact =
                     n.kind == NodeKind::Ellipsoid
                         ? n.ellipsoid_body.get()
-                        : (n.kind == NodeKind::Chamfer ||
-                                   n.kind == NodeKind::ChamferMulti
-                               ? n.chamfer_body.get()
-                               : n.fillet_body.get());
+                        : (n.kind == NodeKind::Cone
+                               ? n.cone_body.get()
+                               : (n.kind == NodeKind::Chamfer ||
+                                          n.kind == NodeKind::ChamferMulti
+                                      ? n.chamfer_body.get()
+                                      : n.fillet_body.get()));
                 if (exact != nullptr) {
                     brep::TessellationOptions opts;
                     opts.resolution = resolution;

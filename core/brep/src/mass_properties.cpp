@@ -723,6 +723,49 @@ Contrib sphere_contrib(double cx, double cy, double cz, double R) {
     return c;
 }
 
+// The FULL CONE's closed forms (K1 m10, ADR-0046 D3): the solid the
+// writer births — the conical wall (base radius r at the origin's
+// y, the apex at y+h, the m3-flipped u) plus the base disc at the
+// origin's y. The kernels, derived on the divergence theorem with
+// the CROSS-PRODUCT normal (the same derivation discipline the
+// header documents — the wall's ∂u×∂v = ρ(v)·(cos u, r/h, −sin u),
+// ρ(v) = r(1−v/h), and the base's constant −oy·(−ŷ)):
+//
+//   F0  = π r² h                        (= 3V, V = πr²h/3)
+//   Fi  = 2V·(C + h/4·ŷ)_i              (the centroid a quarter
+//                                       height above the base)
+//   Fxx = π r²(20 h ox² + 3 h r²)/12
+//   Fyy = π r² h(h² + 5h·oy + 10oy²)/6
+//   Fzz = π r²(20 h oz² + 3 h r²)/12
+//   Fxy = 5 π ox r² h(h + 4oy)/12
+//   Fxz = (5/3) π ox oz r² h
+//   Fyz = 5 π oz r² h(h + 4oy)/12
+//
+// — verified against the classical tables about the centroid
+// (I_axis = 3Vr²/10, I_⊥ = πhr²(h²+4r²)/80) and under the
+// parallel-axis law for every placement (the symbolic derivation
+// in the ADR; the TU's Cavalieri-slice oracle the independent
+// second road).
+Contrib cone_contrib(double r, double h, double ox, double oy,
+                     double oz) {
+    Contrib c;
+    const double V = M_PI * r * r * h / 3.0;
+    c.F0 = M_PI * r * r * h;
+    c.Fi[0] = 2.0 * V * ox;
+    c.Fi[1] = 2.0 * V * (oy + h / 4.0);
+    c.Fi[2] = 2.0 * V * oz;
+    const double p = M_PI * r * r;
+    c.Fij[0][0] = p * (20.0 * h * ox * ox + 3.0 * h * r * r) / 12.0;
+    c.Fij[1][1] = p * h * (h * h + 5.0 * h * oy + 10.0 * oy * oy) / 6.0;
+    c.Fij[2][2] = p * (20.0 * h * oz * oz + 3.0 * h * r * r) / 12.0;
+    c.Fij[0][1] = c.Fij[1][0] =
+        5.0 * M_PI * ox * r * r * h * (h + 4.0 * oy) / 12.0;
+    c.Fij[0][2] = c.Fij[2][0] = 5.0 * M_PI * ox * oz * r * r * h / 3.0;
+    c.Fij[1][2] = c.Fij[2][1] =
+        5.0 * M_PI * oz * r * r * h * (h + 4.0 * oy) / 12.0;
+    return c;
+}
+
 // The polyhedral face (the Mirtich reduction): the vertex polygon
 // projected into the face's own plane, the same Green machinery with
 // synthesized segments — the honest value of the faceted body.
@@ -795,6 +838,7 @@ struct MassSurfaceReader : SurfaceVisitor {
     const TorusZSurface* torus_z{nullptr};
     const TorusSurface* torus_y{nullptr};
     const EllipsoidSurface* ellipsoid{nullptr};
+    const ConeSurface* cone{nullptr};
     bool cyl_found{false};
     CylFrame cyl{};
 
@@ -808,6 +852,10 @@ struct MassSurfaceReader : SurfaceVisitor {
     // The probe's family (K1 m3, ADR-0042): the spheroid — the
     // frame is INTRINSIC data, one placement.
     void visit(const EllipsoidSurface& e) override { ellipsoid = &e; }
+    // The five-dash family's writer (K1 m10, ADR-0046 D3): the
+    // cone — the refusal's own promise kept, the closed forms
+    // arrive with their first writer.
+    void visit(const ConeSurface& c) override { cone = &c; }
     void visit(const CylinderZSurface& z) override {
         cyl_found = true;
         cyl.P0[0] = z.axis_center().x;
@@ -897,6 +945,12 @@ MassProperties mass_properties(const BRepBody& body, math::Tolerance tol) {
         }
 
     Contrib total;
+    // The full-cone fast path's marker (K1 m10, ADR-0046 D3): the
+    // base disc's face index, set by the cone branch when the
+    // closed forms paid for the WHOLE body — the plane branch
+    // reads it and skips the disc (its kernel is already inside
+    // the forms; a second accumulate would double the volume).
+    int cone_base_face_ = -1;
     for (std::size_t fi = 0; fi < faces.size(); ++fi) {
         const auto& f = faces[fi];
         const auto* surf = f.surface();
@@ -929,6 +983,12 @@ MassProperties mass_properties(const BRepBody& body, math::Tolerance tol) {
         MassSurfaceReader reader;
         if (surf != nullptr) surf->accept(reader);
         if (family == SurfaceFamily::Plane) {
+            // The full-cone fast path's skip (K1 m10, ADR-0046
+            // D3): the base disc's kernel is inside the cone's
+            // closed forms — the marked face does not
+            // re-accumulate (the double-count the marker exists
+            // to prevent).
+            if (static_cast<int>(fi) == cone_base_face_) continue;
             total.accumulate(planar_contrib(*reader.plane, f, tol.value, fi));
         } else if (family == SurfaceFamily::Cylinder) {
             // The unified frame for both placements (the extrude's
@@ -1335,6 +1395,79 @@ MassProperties mass_properties(const BRepBody& body, math::Tolerance tol) {
                         "body's construction.");
             }
             total.accumulate(ellipsoid_contrib(fr, u0, u1, v0, v1));
+        } else if (family == SurfaceFamily::Cone) {
+            // K1 m10, ADR-0046 D3 — the refusal REVERSED: the cone
+            // closed form arrives with its own first writer, as
+            // the refusal promised. The FULL-BODY fast path (the
+            // sphere_contrib road): the body the writer births —
+            // the wall plus the base disc — answers in the
+            // classical closed forms, ONE accumulate for the whole
+            // cone (the base disc's plane face is marked below and
+            // skipped — its kernel is already inside the forms).
+            // The TRIMMED cone patch is NOT this bite: a cone
+            // face in any other body (a boolean survivor's
+            // window) is refused by name with the remedy — the
+            // wall-patch class arrives with its first real
+            // consumer, the tapered-extrude feature decision the
+            // refusal already names.
+            if (reader.cone == nullptr)
+                throw std::invalid_argument(
+                    "mass_properties: face " + std::to_string(fi) +
+                    " carries an unknown 'cone' subtype - the mass "
+                    "machinery covers ConeSurface. Remedy: report the "
+                    "body's construction.");
+            if (faces.size() != 2)
+                throw std::invalid_argument(
+                    "mass_properties: face " + std::to_string(fi) +
+                    " carries a 'cone' surface in a body that is NOT "
+                    "the writer's full cone (a trimmed cone patch - "
+                    "wall window or boolean survivor) - outside the "
+                    "landed class (the full-body closed forms, K1 "
+                    "m10, ADR-0046 D3). Remedy: query the operand "
+                    "bodies, or accept the faceted path (the SDF "
+                    "materialization's bridge extract answers the "
+                    "polyhedral value).");
+            // The structural witness: the OTHER face must be the
+            // base plane at the cone's origin with the −Y normal
+            // (the writer's own shape, verified never assumed —
+            // the visitor, no cast chain, the file's own law).
+            {
+                const ConeSurface* cone = reader.cone;
+                bool base_found = false;
+                for (std::size_t k = 0; k < faces.size(); ++k) {
+                    const Face& g = faces[k];
+                    if (k == fi) continue;
+                    const SurfaceGeometry* s2 = g.surface();
+                    if (s2 == nullptr ||
+                        s2->family() != SurfaceFamily::Plane)
+                        continue;
+                    MassSurfaceReader other;
+                    s2->accept(other);
+                    if (other.plane == nullptr) continue;
+                    const PlaneSurface* pl = other.plane;
+                    if ((pl->origin() - cone->origin()).length() >
+                            1e-12 ||
+                        pl->normal_vec().y > -0.5)
+                        continue;
+                    base_found = true;
+                    cone_base_face_ = static_cast<int>(k);
+                }
+                if (!base_found)
+                    throw std::invalid_argument(
+                        "mass_properties: face " + std::to_string(fi) +
+                        " carries a 'cone' surface but the body's "
+                        "other face is not the base disc at the "
+                        "cone's origin (the writer's full-cone shape "
+                        "reads a wall plus the −Y base plane) - a "
+                        "trimmed or malformed cone body, outside the "
+                        "landed class (K1 m10, ADR-0046 D3). Remedy: "
+                        "query the operand bodies, or accept the "
+                        "faceted path.");
+            }
+            total.accumulate(cone_contrib(
+                reader.cone->base_radius(), reader.cone->height(),
+                reader.cone->origin().x, reader.cone->origin().y,
+                reader.cone->origin().z));
         } else {
             throw std::invalid_argument(
                 "mass_properties: face " + std::to_string(fi) + " carries a "

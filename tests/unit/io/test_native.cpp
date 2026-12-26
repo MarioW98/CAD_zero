@@ -75,6 +75,40 @@ using namespace CAD_0;
 
 namespace {
 
+// rewrite_version_field (K1 m10, ADR-0046 D6 — the two-digit era's own
+// helper): a container's version string rewritten HONESTLY — the u32
+// JSON length prefix at offset 8 moves with the field (the "0.10.0"
+// string is one byte longer than any "0.N.0"), never a raw byte lie
+// that would break the container's own arithmetic. The walk tests use
+// it to prove the no-op migrators moved NOTHING else.
+std::string rewrite_version_field(const std::string& container,
+                                   const std::string& to_version) {
+    std::string out = container;
+    const std::string mark = "\"version\": \"";
+    const auto pos = out.find(mark);
+    REQUIRE(pos != std::string::npos);
+    const auto vstart = pos + mark.size();
+    const auto vend = out.find('\"', vstart);
+    REQUIRE(vend != std::string::npos);
+    const auto from_len = vend - vstart;
+    const auto to_len = to_version.size();
+    out.replace(vstart, from_len, to_version);
+    // The container's u32 JSON length (offset 8, little-endian):
+    const std::int64_t delta =
+        static_cast<std::int64_t>(to_len) -
+        static_cast<std::int64_t>(from_len);
+    std::uint32_t len = 0;
+    for (int b = 0; b < 4; ++b)
+        len |= static_cast<std::uint32_t>(
+                   static_cast<unsigned char>(out[8 + b]))
+               << (8 * b);
+    len = static_cast<std::uint32_t>(
+        static_cast<std::int64_t>(len) + delta);
+    for (int b = 0; b < 4; ++b)
+        out[8 + b] = static_cast<char>((len >> (8 * b)) & 0xffu);
+    return out;
+}
+
 // A canonical scene exercising every serialized feature: two nodes with
 // ids/params/builder tags, a composite SDF tree (union + subtract +
 // translate + smooth_min), non-trivial transform + camera.
@@ -209,7 +243,7 @@ std::filesystem::path golden_v7_path() {
     // (id 10, the guide case a = 0.75, c = 0.5) — the recipe the
     // sphere never paid, paid as a pattern: the semiaxes as NAMED
     // FIELDS. FROZEN HISTORY since the v0.8 bump (G5 m5, ADR-0043
-    // D6.5; the current writer declares 0.9.0, G6 m5, and can no longer
+    // D6.5; the current writer declares 0.10.0, K1 m10, and can no longer
     // produce these bytes — the golden WALKS the chain's seventh
     // step whole instead (the additivity law's own proof).
     return std::filesystem::path(CAD_0_SOURCE_DIR) / "tests" / "golden" /
@@ -249,6 +283,22 @@ std::filesystem::path golden_v9_path() {
     // "v0.9: the chamfer's recipes ride named fields").
     return std::filesystem::path(CAD_0_SOURCE_DIR) / "tests" / "golden" /
            "native_v0_9_0.CAD_0";
+}
+
+std::filesystem::path golden_v10_path() {
+    // The v0.10.0 golden (K1 m10, ADR-0046 D6 — THE CAPABILITY
+    // BUMP'S FOURTH RITE, the first two-digit minor): the v0.9
+    // document WHOLE (ids 1-15, every byte the no-op walk
+    // preserves) PLUS THE CONE NODE id 16 — the five-dash
+    // family's recipe (base_radius 1.1, height 2.3, the guide
+    // case ADR-0046's own numbers), the serialization dash paid
+    // as the ellipsoid paid its.
+    // Regenerable via CAD_0_GENERATE_GOLDEN=1 after an INTENTIONAL
+    // format change (the companion declaration required per
+    // ADR-0007 — the reason rides the landing commit's body:
+    // "v0.10: the cone's recipe rides named fields").
+    return std::filesystem::path(CAD_0_SOURCE_DIR) / "tests" / "golden" /
+           "native_v0_10_0.CAD_0";
 }
 
 std::filesystem::path golden_v5_path() {
@@ -516,6 +566,14 @@ scene::Scene make_v0_9_scene() {
     return s;
 }
 
+scene::Scene make_v0_10_scene() {
+    scene::Scene s = make_v0_9_scene();
+    const std::uint32_t cone = s.add_cone_node(
+        "GuideCone", brep::ConeRecipe{1.1, 2.3});
+    REQUIRE(cone == 16);
+    return s;
+}
+
 // The embedded mesh of the v0.2.0 golden: a regular octahedron — 6
 // vertices, 8 triangles, deterministic to the last bit. Normals are the
 // positions themselves (every vertex is a unit vector).
@@ -553,9 +611,9 @@ std::string read_file(const std::filesystem::path& p) {
 
 TEST_SUITE("io native format") {
 
-TEST_CASE("version constant + migrator chain (ADR-0007/0007a/0027/0030/0040/0039/0042/0043/0045)") {
+TEST_CASE("version constant + migrator chain (ADR-0007/0007a/0027/0030/0040/0039/0042/0043/0045/0046)") {
     CHECK(native::kNativeVersion.major == 0);
-    CHECK(native::kNativeVersion.minor == 9);
+    CHECK(native::kNativeVersion.minor == 10);
     CHECK(native::kNativeVersion.patch == 0);
     // The registered chain: 0.1.0 -> 0.2.0 (ADR-0007a, no-op),
     // 0.2.0 -> 0.3.0 (ADR-0027 D4, content no-op), 0.3.0 -> 0.4.0
@@ -583,10 +641,16 @@ TEST_CASE("version constant + migrator chain (ADR-0007/0007a/0027/0030/0040/0039
     // whole (no chamfer node existed in the v0.8 era), so the
     // v0.8-DECLARING file walks this step whole, the v0_8 golden
     // with it).
-    CHECK(native::migrator_count() == 8);
+    CHECK(native::migrator_count() == 9);
 
-    const auto v = native::parse_version("0.9.0");
+    const auto v = native::parse_version("0.10.0");
     CHECK(v == native::kNativeVersion);
+    // THE FIRST TWO-DIGIT MINOR, pinned forever (ADR-0046 D6): the
+    // string form is the fields' own std::to_string — "0.10.0",
+    // never "0.1.0" (the formatting is correct by construction;
+    // the pin is the point).
+    CHECK(native::parse_version("0.10.0") ==
+          native::NativeVersion{0, 10, 0});
 
     CHECK_THROWS_WITH_AS(native::parse_version("0.1"),
         doctest::Contains("malformed version"), std::runtime_error);
@@ -754,7 +818,7 @@ TEST_CASE("golden v0.2.0: loads through the 0.2→0.3 migrator; migrated save ==
     native::save_file(tmp, make_canonical_scene(),
                       make_canonical_camera(), make_golden_meshes());
     const std::string fresh_save = read_file(tmp);
-    CHECK(fresh_save.find("\"version\": \"0.9.0\"") != std::string::npos);
+    CHECK(fresh_save.find("\"version\": \"0.10.0\"") != std::string::npos);
     std::filesystem::remove(tmp);
 
     // (b) Load the golden: the 0.2.0 → 0.3.0 migrator runs, framing,
@@ -875,7 +939,7 @@ TEST_CASE("golden v0.3.0: pierced box with recipe - migrates, extraction chi=0 g
     // drift detector survives the bump.
     native::save_file(tmp, make_pierced_scene(), make_canonical_camera());
     const std::string fresh_save = read_file(tmp);
-    CHECK(fresh_save.find("\"version\": \"0.9.0\"") != std::string::npos);
+    CHECK(fresh_save.find("\"version\": \"0.10.0\"") != std::string::npos);
     std::filesystem::remove(tmp);
 
     const native::ParsedDocument doc = native::load_file(gp);
@@ -1058,13 +1122,13 @@ TEST_CASE("golden v0.6.0: the fillet recipe rides named fields - the blind chain
     native::save_file(tmp, make_v0_6_scene(), make_canonical_camera());
     {
         const std::string fresh = read_file(tmp);
-        CHECK(fresh.find("\"version\": \"0.9.0\"") != std::string::npos);
-        std::string fresh_as_v6 = fresh;
-        const std::string v9 = "\"version\": \"0.9.0\"";
-        const std::string v6 = "\"version\": \"0.6.0\"";
-        const auto pos = fresh_as_v6.find(v9);
-        REQUIRE(pos != std::string::npos);
-        fresh_as_v6.replace(pos, v9.size(), v6);
+        // K1 m10, ADR-0046 D6: the current writer declares 0.10.0 —
+        // the walk's own proof now spans FOUR no-op steps (0.6 → 0.7
+        // → 0.8 → 0.9 → 0.10), the helper carrying the two-digit
+        // era's own length arithmetic (the u32 prefix).
+        CHECK(fresh.find("\"version\": \"0.10.0\"") != std::string::npos);
+        const std::string fresh_as_v6 =
+            rewrite_version_field(fresh, "0.6.0");
         CHECK(fresh_as_v6 == golden);
     }
     std::filesystem::remove(tmp);
@@ -1468,14 +1532,12 @@ TEST_CASE("G2-u3 m4 - the round-trip's digests: N cycles bit-identical, the refe
             first_file = file_bytes;
             // The first re-save IS the golden bytes MODULO THE VERSION
             // FIELD (the capability bumps' own rite: the golden
-            // declares 0.6.0, the current writer 0.9.0, and the
-            // no-op walk's own proof is that NOTHING ELSE moved).
-            std::string as_v6 = file_bytes;
-            const std::string v9 = "\"version\": \"0.9.0\"";
-            const std::string v6 = "\"version\": \"0.6.0\"";
-            const auto pos = as_v6.find(v9);
-            REQUIRE(pos != std::string::npos);
-            as_v6.replace(pos, v9.size(), v6);
+            // declares 0.6.0, the current writer 0.10.0 — K1 m10's
+            // two-digit era, the helper carrying the length prefix
+            // — and the no-op walk's own proof is that NOTHING ELSE
+            // moved).
+            const std::string as_v6 =
+                rewrite_version_field(file_bytes, "0.6.0");
             CHECK(as_v6 == read_file(golden_v6_path()));
         } else {
             CHECK(file_bytes == first_file);
@@ -1563,10 +1625,10 @@ TEST_CASE("G2-u3 m4 - the doors: the fillet's value class, the anachronism, the 
     }
 
     // (e) THE NEWER FILE, refused by name (upgrade-only, never a
-    // guessed downgrade) — one check on the door (G6 m5: the current
-    // number is 0.9.0, so the newer file declares 0.10.0).
+    // guessed downgrade) — one check on the door (K1 m10: the current
+    // number is 0.10.0, so the newer file declares 0.11.0).
     CHECK_THROWS_WITH_AS(native::parse_document(
-        "{\"format\": \"CAD_0 native\", \"version\": \"0.10.0\","
+        "{\"format\": \"CAD_0 native\", \"version\": \"0.11.0\","
         " \"scene\": { \"next_id\": 1, \"nodes\": [] }}"),
         doctest::Contains("NEWER CAD_0"), std::runtime_error);
 }
@@ -1604,13 +1666,12 @@ TEST_CASE("K1 m3 golden v0.7.0: the ellipsoid recipe rides named fields - the do
             "cad0_golden_v7_check.CAD_0";
         native::save_file(tmp, make_v0_7_scene(), make_canonical_camera());
         const std::string fresh = read_file(tmp);
-        CHECK(fresh.find("\"version\": \"0.9.0\"") != std::string::npos);
-        std::string fresh_as_v7 = fresh;
-        const std::string v9 = "\"version\": \"0.9.0\"";
-        const std::string v7 = "\"version\": \"0.7.0\"";
-        const auto pos = fresh_as_v7.find(v9);
-        REQUIRE(pos != std::string::npos);
-        fresh_as_v7.replace(pos, v9.size(), v7);
+        // K1 m10, ADR-0046 D6: the current writer declares 0.10.0 —
+        // the walk spans the chain whole (0.7 → … → 0.10), the
+        // helper carrying the two-digit era's length arithmetic.
+        CHECK(fresh.find("\"version\": \"0.10.0\"") != std::string::npos);
+        const std::string fresh_as_v7 =
+            rewrite_version_field(fresh, "0.7.0");
         CHECK(fresh_as_v7 == golden);
         std::filesystem::remove(tmp);
     }
@@ -1715,12 +1776,11 @@ TEST_CASE("K1 m3 the round-trip's digests: N cycles bit-identical, the recipe fi
             // FIELD (G5 m5, ADR-0043 D6.5 — the capability bump: the
             // golden declares 0.7.0, the current writer 0.8.0, and
             // the no-op walk's own proof is that NOTHING ELSE moved).
-            std::string as_v7 = file_bytes;
-            const std::string v9 = "\"version\": \"0.9.0\"";
-            const std::string v7 = "\"version\": \"0.7.0\"";
-            const auto pos = as_v7.find(v9);
-            REQUIRE(pos != std::string::npos);
-            as_v7.replace(pos, v9.size(), v7);
+            // K1 m10, ADR-0046 D6: the current writer declares
+            // 0.10.0 — the helper walks the chain whole (the u32
+            // prefix carried with the two-digit era's own length).
+            const std::string as_v7 =
+                rewrite_version_field(file_bytes, "0.7.0");
             CHECK(as_v7 == read_file(golden_v7_path()));
         } else {
             CHECK(file_bytes == first_file);
@@ -1864,9 +1924,11 @@ TEST_CASE("K1 m3 the doors: the anachronism, the value class, the leftovers, and
         CHECK(fil->fillet_body->vertex_count() == 14);
     }
 
-    // (e) THE NEWER FILE, refused by name (one check on this door).
+    // (e) THE NEWER FILE, refused by name (one check on this door;
+    // K1 m10: the current number is 0.10.0 — the newer file declares
+    // 0.11.0).
     CHECK_THROWS_WITH_AS(native::parse_document(
-        "{\"format\": \"CAD_0 native\", \"version\": \"0.10.0\","
+        "{\"format\": \"CAD_0 native\", \"version\": \"0.11.0\","
         " \"scene\": { \"next_id\": 1, \"nodes\": [] }}"),
         doctest::Contains("NEWER CAD_0"), std::runtime_error);
 }
@@ -2326,11 +2388,13 @@ TEST_CASE("G4 m4 — the doors: the NEWER file refused by name; the hand-edited 
     // (a) THE NEWER DOOR, by name: a file declaring a MINOR beyond
     // this build's is refused naming both versions and the direction
     // — migrators run upgrade-only, a downgrade is never guessed.
+    // K1 m10, ADR-0046 D6: the current number is 0.10.0 — the NEWER
+    // file declares 0.11.0, the two-digit era's own probe.
     const std::string newer_minor =
-        "{\"format\": \"CAD_0 native\", \"version\": \"0.10.0\","
+        "{\"format\": \"CAD_0 native\", \"version\": \"0.11.0\","
         " \"scene\": { \"next_id\": 1, \"nodes\": [] }}";
     CHECK_THROWS_WITH_AS(native::parse_document(newer_minor),
-        doctest::Contains("0.10.0"), std::runtime_error);
+        doctest::Contains("0.11.0"), std::runtime_error);
     CHECK_THROWS_WITH_AS(native::parse_document(newer_minor),
         doctest::Contains("NEWER CAD_0"), std::runtime_error);
     CHECK_THROWS_WITH_AS(native::parse_document(newer_minor),
@@ -4157,22 +4221,19 @@ TEST_CASE("G5 m5 golden v0.8.0: the multi-edge recipe rides named fields - the d
     CHECK(golden.find("\"version\": \"0.8.0\"") != std::string::npos);
 
     // (a) The fresh save of the v0.8 scene IS the golden bytes
-    // MODULO THE VERSION FIELD (G6 m5, ADR-0045 D7.2 — the third
-    // capability bump: the golden declares 0.8.0, the current
-    // writer 0.9.0, and the no-op walk's own proof is that NOTHING
-    // ELSE moved).
+    // MODULO THE VERSION FIELD (K1 m10, ADR-0046 D6 — the fourth
+    // capability bump: the golden declares 0.8.0, the current writer
+    // 0.10.0, and the no-op walk's own proof is that NOTHING ELSE
+    // moved — the helper carrying the two-digit era's u32 length).
     {
         const std::filesystem::path tmp =
             std::filesystem::temp_directory_path() /
             "cad0_golden_v8_check.CAD_0";
         native::save_file(tmp, make_v0_8_scene(), make_canonical_camera());
-        std::string fresh = read_file(tmp);
-        const std::string v9 = "\"version\": \"0.9.0\"";
-        const std::string v8 = "\"version\": \"0.8.0\"";
-        const auto pos = fresh.find(v9);
-        REQUIRE(pos != std::string::npos);
-        fresh.replace(pos, v9.size(), v8);
-        CHECK(fresh == golden);
+        const std::string fresh = read_file(tmp);
+        const std::string fresh_as_v8 =
+            rewrite_version_field(fresh, "0.8.0");
+        CHECK(fresh_as_v8 == golden);
         std::filesystem::remove(tmp);
     }
 
@@ -4295,14 +4356,11 @@ TEST_CASE("G5 m5 the corpus round-trip: N cycles bit-identical, the recipe entry
             // The first re-save IS the golden bytes MODULO THE
             // VERSION FIELD (G6 m5, ADR-0045 D7.2 — the capability
             // bump: the golden declares 0.8.0, the current writer
-            // 0.9.0, and the no-op walk's own proof is that NOTHING
-            // ELSE moved).
-            std::string as_v8 = file_bytes;
-            const std::string v9 = "\"version\": \"0.9.0\"";
-            const std::string v8 = "\"version\": \"0.8.0\"";
-            const auto pos = as_v8.find(v9);
-            REQUIRE(pos != std::string::npos);
-            as_v8.replace(pos, v9.size(), v8);
+            // 0.10.0 — K1 m10's two-digit era, the helper carrying
+            // the length prefix — and the no-op walk's own proof is
+            // that NOTHING ELSE moved).
+            const std::string as_v8 =
+                rewrite_version_field(file_bytes, "0.8.0");
             CHECK(as_v8 == read_file(golden_v8_path()));
         } else {
             CHECK(file_bytes == first_file);
@@ -4348,14 +4406,25 @@ TEST_CASE("G6 m5 golden v0.9.0: the chamfer's recipes ride named "
     const std::string golden = read_file(gp);
     CHECK(golden.find("\"version\": \"0.9.0\"") != std::string::npos);
 
-    // (a) The fresh save of the v0.9 scene IS the golden bytes (the
-    // writer is the current one — no bump in between).
+    // (a) THE NINTH STEP'S WALK (K1 m10, ADR-0046 D6 — the first
+    // two-digit minor's own rite, the v0.3→v0.4 precedent): the
+    // golden DECLARING 0.9.0 loads whole (NO door stands before the
+    // 0.9→0.10 step — the era lost nothing), and the fresh save of
+    // the same scene differs from the golden by the VERSION FIELD
+    // ALONE — the no-op migrator's own proof, every byte preserved.
     {
         const std::filesystem::path tmp =
             std::filesystem::temp_directory_path() /
             "cad0_golden_v9_check.CAD_0";
         native::save_file(tmp, make_v0_9_scene(), make_canonical_camera());
-        CHECK(read_file(tmp) == golden);
+        const std::string fresh = read_file(tmp);
+        // The fresh save (the CURRENT writer, 0.10.0) rewritten to the
+        // golden's own era — the helper carrying the u32 length prefix
+        // (the two-digit era's own arithmetic) — IS the golden bytes:
+        // the ninth step moved NOTHING else.
+        const std::string fresh_as_v9 =
+            rewrite_version_field(fresh, "0.9.0");
+        CHECK(fresh_as_v9 == golden);
         std::filesystem::remove(tmp);
     }
 
@@ -4480,6 +4549,138 @@ TEST_CASE("G6 m5 golden v0.9.0: the chamfer's recipes ride named "
     CHECK(fil->fillet_body->vertex_count() == 14);
 }
 
+TEST_CASE("K1 m10 golden v0.10.0: the cone's recipe rides named "
+          "fields - the document whole plus the five-dash family's node") {
+    // Regeneration mode (maintainer-only, never active in CI):
+    //   CAD_0_GENERATE_GOLDEN=1 ./CAD_0_tests --test-case="*K1 m10 golden v0.10.0*"
+    // rewrites the v0.10.0 golden after an INTENTIONAL format
+    // change (companion declaration required per ADR-0007; the
+    // m10 landing's own reason: "v0.10: the cone's recipe rides
+    // named fields").
+    if (const char* env = std::getenv("CAD_0_GENERATE_GOLDEN");
+        env && std::string_view(env) == "1") {
+        std::filesystem::create_directories(
+            golden_v10_path().parent_path());
+        native::save_file(golden_v10_path(), make_v0_10_scene(),
+                          make_canonical_camera());
+        MESSAGE("golden file (re)written: ",
+                golden_v10_path().string());
+        return;
+    }
+
+    const std::filesystem::path gp = golden_v10_path();
+    const std::string missing = "golden file missing: " + gp.string();
+    REQUIRE_MESSAGE(std::filesystem::exists(gp), missing);
+    const std::string golden = read_file(gp);
+    CHECK(golden.find("\"version\": \"0.10.0\"") != std::string::npos);
+
+    // (a) The fresh save of the v0.10 scene IS the golden bytes (the
+    // writer is the current one — no bump in between).
+    {
+        const std::filesystem::path tmp =
+            std::filesystem::temp_directory_path() /
+            "cad0_golden_v10_check.CAD_0";
+        native::save_file(tmp, make_v0_10_scene(),
+                          make_canonical_camera());
+        CHECK(read_file(tmp) == golden);
+        std::filesystem::remove(tmp);
+    }
+
+    // (b) The golden carries the v0.10 payload: the CONE node in
+    // NAMED FIELDS (base_radius and height, the recipe's own two)
+    // — the file saying the FIELD's name, never a struct's byte
+    // (the m4 padding lesson, the ellipsoid's own form one kind
+    // over). THE ADDITIVITY (ADR-0046 D6): every byte of v0.9
+    // travels whole — the chamfer's recipes, the multi-fillet's
+    // map, the ellipsoid's fields, the sketch payload, all of it
+    // beside the new node.
+    CHECK(golden.find("\"kind\": \"cone\"") != std::string::npos);
+    CHECK(golden.find("\"base_radius\": 1.1") != std::string::npos);
+    CHECK(golden.find("\"height\": 2.3") != std::string::npos);
+    CHECK(golden.find("\"kind\": \"chamfer_multi\"") !=
+          std::string::npos);
+    CHECK(golden.find("\"kind\": \"ellipsoid\"") != std::string::npos);
+    CHECK(golden.find("\"kind\": \"sketch\"") != std::string::npos);
+
+    // (c) Load: SIXTEEN nodes in construction order, the cone (id
+    // 16) re-materialized by the loader's pass 2 from the recipe
+    // alone (the derived body never serialized) — the five-dash
+    // family's own numbers: V = pi r^2 h / 3 with r = 1.1, h = 2.3
+    // = 2.9123... at 1e-12, the centroid at h/4 = 0.575, the
+    // counts 3V/3E/2F with chi = 2.
+    const native::ParsedDocument doc = native::load_file(gp);
+    REQUIRE(doc.nodes.size() == 16);
+    REQUIRE(doc.next_id == 17);
+    const scene::SceneNode* cone = &doc.nodes[15];
+    REQUIRE(cone->id == 16);
+    REQUIRE(cone->kind == scene::NodeKind::Cone);
+    REQUIRE(cone->cone.has_value());
+    CHECK(cone->cone->base_radius == 1.1);
+    CHECK(cone->cone->height == 2.3);
+    REQUIRE(cone->cone_body != nullptr);
+    CHECK(cone->cone_body->vertex_count() == 3);
+    CHECK(cone->cone_body->edge_count() == 3);
+    CHECK(cone->cone_body->face_count() == 2);
+    {
+        const auto mp = brep::mass_properties(
+            *cone->cone_body, CAD_0::math::Tolerance::linear(1e-9));
+        REQUIRE(mp.all_exact);
+        const double kPiG = 3.14159265358979323846;
+        CHECK(mp.volume ==
+              doctest::Approx(kPiG * 1.1 * 1.1 * 2.3 / 3.0)
+                  .epsilon(1e-12));
+        CHECK(mp.centroid.y ==
+              doctest::Approx(2.3 / 4.0).epsilon(1e-12));
+    }
+
+    // (d) THE v0_9 GOLDEN WALKS THE NINTH STEP (the additivity
+    // law, the v0.3→v0.4 precedent — no door before the bump: the
+    // v0.9 era lost nothing at v0.10). Its load preserves every
+    // payload; the migrated save differs from the fresh save by
+    // the VERSION FIELD ALONE — pinned.
+    {
+        const native::ParsedDocument v9 =
+            native::load_file(golden_v9_path());
+        REQUIRE(v9.nodes.size() == 15);
+        REQUIRE(v9.next_id == 16);
+        // The chamfer recipes survived the walk.
+        REQUIRE(v9.nodes[13].chamfer.has_value());
+        CHECK(v9.nodes[13].chamfer->setback == 0.4);
+        REQUIRE(v9.nodes[14].chamfer_multi.has_value());
+        CHECK(v9.nodes[14].chamfer_multi->entries.size() == 11);
+    }
+
+    // (e) THE ANACHRONISM DOOR: a v0.9-declaring file cannot carry
+    // a cone node — no v0.9 writer ever emitted one. The
+    // hand-edited lie is refused with the version named.
+    {
+        std::string text = golden;
+        // SAME-LENGTH lie (the container's blob length prefix stays
+        // valid): "0.10.0" -> "0.09.0" — minor 9, the hand-edited
+        // anachronism the gate refuses by name.
+        const std::string lie =
+            text.replace(text.find("\"version\": \"0.10.0\""),
+                         std::string("\"version\": \"0.10.0\"").size(),
+                         "\"version\": \"0.09.0\"");
+        const std::filesystem::path tmp =
+            std::filesystem::temp_directory_path() /
+            "cad0_anachronism_cone.CAD_0";
+        std::ofstream(tmp) << lie;
+        bool threw = false;
+        try {
+            (void)native::load_file(tmp);
+        } catch (const std::runtime_error& e) {
+            threw = true;
+            CHECK(std::string(e.what()).find("cone") !=
+                  std::string::npos);
+            CHECK(std::string(e.what()).find("0.10.0") !=
+                  std::string::npos);
+        }
+        CHECK(threw);
+        std::filesystem::remove(tmp);
+    }
+}
+
 TEST_CASE("G6 m5 the corpus round-trip: N cycles bit-identical, the "
           "recipes entry for entry, the chain completion rebuilt "
           "every time") {
@@ -4543,8 +4744,12 @@ TEST_CASE("G6 m5 the corpus round-trip: N cycles bit-identical, the "
         const std::string file_bytes = read_file(next);
         if (cycle == 0) {
             first_file = file_bytes;
-            // The first re-save IS the golden bytes (no bump between).
-            CHECK(file_bytes == read_file(golden_v9_path()));
+            // The first re-save IS the golden bytes MODULO THE VERSION
+            // FIELD (K1 m10, ADR-0046 D6: the golden declares 0.9.0,
+            // the current writer 0.10.0 — the ninth step walked, the
+            // helper carrying the two-digit era's u32 length).
+            CHECK(rewrite_version_field(file_bytes, "0.9.0") ==
+                  read_file(golden_v9_path()));
         } else {
             CHECK(file_bytes == first_file);
         }

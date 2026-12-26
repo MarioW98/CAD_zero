@@ -133,9 +133,14 @@ enum class FeatureKind : std::uint8_t {
                 //         the probe's family, the first to enter under
                 //         ADR-0041's protocol — the exact-side primitive
                 //         whose recipe rides the file since v0.7)
-    Chamfer    // "che" — the chamfer operation (ADR-0045, G6: the flat
+    Chamfer,   // "che" — the chamfer operation (ADR-0045, G6: the flat
                //         bevel — the second feature that substitutes
                //         instead of subtracting, every contact a line)
+    Cone       // "con" — the cone primitive (K1 m10, ADR-0046: the
+               //         five-dash family that crosses the census —
+               //         the writer that makes the registered
+               //         mathematics reachable, the recipe riding the
+               //         file since v0.10)
 };
 
 // kind -> token, one switch, the single authority (the family_name
@@ -394,6 +399,26 @@ inline constexpr RoleEntry kEllipsoidEdgeRoles[1] = {
 inline constexpr OperationNaming kEllipsoidNaming{
     FeatureKind::Ellipsoid, kEllipsoidFaceRoles, kEllipsoidEdgeRoles,
     {}};
+
+// make_cone — the five-dash family's writer (K1 m10, ADR-0046 D1):
+// the cylinder's own vocabulary one family over — F = {cone, base}
+// (the conical wall, the seam-wired flank; the base disc, the
+// cylinder's caps' own pattern), E = {rim1, rim2, seam} (the base
+// circle split at the seam meridian and its antipode, the rim
+// pair; the seam meridian rim→apex, the apex the degenerate
+// endpoint that carries no co-edge — the sphere's pole discipline
+// one family over).
+inline constexpr RoleEntry kConeFaceRoles[2] = {
+    {"cone", RoleForm::Bare, nullptr, nullptr, {}},
+    {"base", RoleForm::Bare, nullptr, nullptr, {}},
+};
+inline constexpr RoleEntry kConeEdgeRoles[3] = {
+    {"rim1", RoleForm::Bare, nullptr, nullptr, {}},
+    {"rim2", RoleForm::Bare, nullptr, nullptr, {}},
+    {"seam", RoleForm::Bare, nullptr, nullptr, {}},
+};
+inline constexpr OperationNaming kConeNaming{
+    FeatureKind::Cone, kConeFaceRoles, kConeEdgeRoles, {}};
 
 // ---------------------------------------------------------------------------
 // THE NORMATIVE EXTRUDE ROLE TABLES — ADR-0036 D1 (morso 3, the walk

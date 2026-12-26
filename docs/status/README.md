@@ -152,7 +152,7 @@ what those runs verify, day after day:
   whose mesh cannot be derived is named on the viewport's
   status log, never dropped in silence. The Debug menu
   reports topology, mass and provenance.
-- **The native format** `.CAD_0` **v0.9.0** ([ADR-0007](../adr/0007-native-format-versioning.md)/[0007a](../adr/0007a-binary-blob-container.md); the v0.5 bump ADR-0040 D3.1/D6, the v0.6 bump ADR-0039 D6 — the rebased one; the v0.7 bump ADR-0042 D6, the v0.8 bump ADR-0043 D6.5, the v0.9 bump ADR-0045 D7.2 — the G row's own record):
+- **The native format** `.CAD_0` **v0.10.0** ([ADR-0007](../adr/0007-native-format-versioning.md)/[0007a](../adr/0007a-binary-blob-container.md); the v0.5 bump ADR-0040 D3.1/D6, the v0.6 bump ADR-0039 D6 — the rebased one; the v0.7 bump ADR-0042 D6, the v0.8 bump ADR-0043 D6.5, the v0.9 bump ADR-0045 D7.2, the v0.10 bump K1 m10 ADR-0046 D6 — THE FIRST TWO-DIGIT MINOR, the cone's era; the G row's own record):
   recipes as the source of truth, bodies the cache, atomic save,
   transactional load, the migrator chain from v0.1.0, bit-exact
   round-trips, byte-identical goldens — since v0.5 the sketch
@@ -249,6 +249,45 @@ what those runs verify, day after day:
   family's own territory), and this row's columns are the two the
   sandbox owns — clang 19, the GL pair and the 3.10 floor RIDE THE
   CI as ever.
+
+- **The cone enters — K1 m10, the family that crosses the census**
+  (the 2026-12-25 bite, ADR-0046 — the five-dash debt the register
+  names longest, paid in one act): THE WRITER `make_cone` (the
+  factory's wall patch plus the base disc, 3V/3E/2F, χ = 2, the
+  apex the degenerate vertex, the slit-rectangle trim on the
+  flipped u, the names stamped `con#F:cone`/`con#F:base`/
+  `con#F:rim1`/`con#F:rim2`/`con#F:seam`, FeatureKind `con`); THE
+  MASS refusal REVERSED — mass_properties.cpp's own promise kept
+  ("the cone closed form arrives with its own first writer,
+  registered") — the closed forms V = πr²h/3, the centroid at h/4,
+  I_axis = 3Vr²/10, I_⊥ = πhr²(h²+4r²)/80 at 1e-12 with the
+  Cavalieri-slice independent oracle at 2e-6 (the m9/m3 pattern)
+  and the translation law; THE SSI ROW 8 executable (the registered
+  mathematics made reachable: the ⊥ circle at constant slant with
+  its Circle2 + Line2 v = y₀, the through-apex tangent point, the
+  separate empty — the oblique secant family the wall BY NAME, the
+  ruling pair and the double ruling REGISTERED awaiting their
+  consumer); THE DEGENERATES pinned at entry (the band
+  dispositions, the shrunk-circle counterproof red); THE
+  SERIALIZATION — the recipe `NodeKind::Cone` in named fields
+  (base_radius, height), THE FORMAT'S TENTH STEP v0.9.0 → v0.10.0
+  — THE FIRST TWO-DIGIT MINOR, the additivity law (every v0.9 byte
+  travels whole, the v0_9 golden WALKS the ninth step), the
+  anachronism gate (a cone node in a < 0.10 file refused by name),
+  the golden `native_v0_10_0.CAD_0` (ids 1–16, the guide case
+  r = 1.1, h = 2.3), the vetrina's four seats updated in the same
+  bite (the version-gate green — the sentences judged from
+  kNativeVersion's own fields, "0.10.0" pinned forever). The
+  price counted BEFORE the code (ADR-0046 D7, the ellipsoid's own
+  discipline): units 1–4 SMALLER (the class, the flip and the
+  row-8 mathematics PRE-DATE the bite — the register's own
+  record), the standing debts EQUAL (the serialization rite, the
+  binding/UI split) — THE RATIO FALLS, the conquest's direction,
+  the landing's measured numbers in the ADR. The cone does NOT
+  open the curved chamfer (ADR-0045's tail stays a tail: "ALTRA
+  FAMIGLIA", the entry criterion "the first real consumer with a
+  rim to chamfer" untouched); the sphere's serialization dash
+  stands (another family's debt, its own consumer's morso).
 
 
 ## What does NOT exist yet — said, not hidden
@@ -376,13 +415,19 @@ walk's plus-shaped crossing, the mixed-class seam desync) ride the K
 row with their red corpus and their pinned-refusal dispositions —
 the census's own law: a pinned disposition is a filled cell, a
 registered defect never an unpinned one.**
+**K1 m10 (2026-12-25, the cone's landing — ADR-0046): the family
+CROSSES THE CENSUS — the longest-named debt paid in one bite, the
+five dashes (writer, mass, SSI rows, degenerates, serialization)
+each filled at its seat: 41 PASS cells, 1 dash over 42 — the
+sphere's serialization the whole remainder, its consumer's own
+morso as ever (the register's own words stand).**
 
 | family | writer | frame | chirality | mass | SSI rows | degenerates | serialization |
 |---|---|---|---|---|---|---|---|
 | Plane | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | Cylinder | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | Sphere | PASS | PASS | PASS | PASS | PASS | PASS | — |
-| Cone | — | PASS | PASS | — | — | — | — |
+| Cone | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | Torus | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | Ellipsoid | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 
@@ -557,27 +602,56 @@ faces never ride the file. The debt: the recipe question its
 first format-bearing consumer will pay — named here, priced by
 that consumer, never hidden.
 
-**Cone — 2 PASS, 5 dashes.** The row that demonstrates the
-census. *writer* — **DASH**: NO writer — no face is born on a
-cone today; the translation table re-anchors a cone face if one
-exists (re-anchoring is not birth), and the SSI table registers
-the cone "with no writer" in so many words — a tapered extrude
-is a feature decision of its own (the refusal names it).
-*frame*: PASS — the m3 flip (u = −azimuth) riding with the
-family, verified pointwise off the apex (the 13×13 grid,
-test_analytic_surfaces.cpp). *chirality*: PASS — the m3
-discriminating pins on the cone (the frame-rule guard plus the
-surviving evaluate pins: the u=0 meridian, base radius, apex).
-*mass* — **DASH**: none designed — the refusal names it: "the
-cone closed form arrives with its own first writer, registered,
-none designed today" (mass_properties.cpp). *SSI rows* —
-**DASH**: row 8's mathematics REGISTERED FOR THE RECORD (the ⊥
-circle at constant slant, the through-apex ruling pair, the
-oblique conics refused — the secant family) and UNREACHABLE:
-out of the table by scope, not by secrecy — no writer exists to
-reach it. *degenerates* — **DASH**: nothing pinned (the apex the
-known degenerate point, no pair disposition). *serialization* —
-**DASH**: nothing to ride — no writer, no recipe.
+**Cone — 7 PASS, 0 dashes — LANDED K1 m10 (2026-12-25, ADR-0046):
+the family crosses the census.** *writer*: `make_cone(base_radius,
+height, origin?)` — the wall patch plus the base disc, 3V/3E/2F,
+χ = 2, the co-edge census 2E = 6, the apex the degenerate vertex
+(the sphere's pole discipline one family over), the slit-rectangle
+trim [0,2π]×[0,h] on the FLIPPED u, the base disc's two π-sweep
+Arc2 (the cylinder's cap pattern verbatim), the names
+'con#F:cone'/'con#F:base'/'con#F:rim1'/'con#F:rim2'/'con#F:seam'
+stamped in the same pass (ADR-0036 D1, FeatureKind `con`); the
+value class refused LOUDLY (finite, > 0 — the ADR-0029 family).
+*frame*: PASS since the m3 flip — the BODY's evaluate pins added
+(the apex at v = h, the seam meridian at u = 0 through +X, the
+pointwise guard off the apex on the born body).
+*chirality*: PASS — the naive left-handed counterproof RED on the
+born body (143/143 samples negated, the m3 pattern on the
+family's own writer). *mass*: PASS — the refusal REVERSED
+(mass_properties.cpp's own promise kept: "the cone closed form
+arrives with its own first writer, registered"): the closed forms
+V = πr²h/3, the centroid at h/4 above the base, I_axis = 3Vr²/10,
+I_⊥ = πhr²(h²+4r²)/80 — verified in the ADR by exact symbolic
+integration, pinned at 1e-12, the FULL TENSOR (the axis-aligned
+cone principal), the trimmed patch refused by name (the
+tapered-extrude feature decision, the registered scope), the
+INDEPENDENT ORACLE the m9/m3 pattern (the test's own
+Cavalieri-slice quadrature at 2e-6, zero code shared with the
+dispatch) and the translation law (the parallel-axis witness).
+*SSI rows*: PASS — the row-8 mathematics EXECUTABLE since the
+writer's birth (ADR-0033 D1.1's record → the typed dispatch): the
+⊥ circle at constant slant (Circle2 + Line2 v = y₀, the
+registration's own "t = const"), the through-apex tangent POINT
+(the canonical key's tie), the separate Empty — the oblique
+sections the wall BY NAME (the secant family, the sinusoid's
+sibling), the through-axis ruling pair and the tangent double
+ruling REGISTERED, typable, awaiting their orientation class's
+consumer (the refusal says so, out of the table by scope never
+secrecy). *degenerates*: PASS — the band dispositions pinned at
+entry (y₀ at 0/h−δ/h/h+δ, the shrunk-circle counterproof red, the
+oblique section's off-surface discrimination). *serialization*:
+PASS — the recipe rides the file as `NodeKind::Cone`, dispatch
+"cone", NAMED FIELDS base_radius + height (the m4 padding
+lesson, the ellipsoid's own form one kind over), the value class
+the loader's own door, the body DERIVED state rebuilt by the pass
+2 (attach_cone), THE FORMAT'S TENTH STEP: v0.9.0 → v0.10.0 (the
+FIRST TWO-DIGIT MINOR, the additivity law — every v0.9 byte
+travels whole, the v0_9 golden WALKS the ninth step, no door
+before it), the anachronism gate refusing a cone node in any file
+declaring < 0.10, the golden `native_v0_10_0.CAD_0` (the v0.9
+document whole + the cone node id 16, the guide case r = 1.1,
+h = 2.3), the vetrina's four seats updated in the same bite (the
+version-gate green).
 
 **Torus — 6 PASS, 1 dash.** The m3 entry, the baseline family
 (D3's six units). *writer*: `TorusZSurface` — the fillet's own

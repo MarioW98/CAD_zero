@@ -68,6 +68,41 @@ namespace native = CAD_0::io::native;
 
 namespace {
 
+// rewrite_version_field (K1 m10, ADR-0046 D6 — the two-digit era's own
+// helper): a container's version string rewritten HONESTLY — the u32
+// JSON length prefix at offset 8 moves with the field (the "0.10.0"
+// string is one byte longer than any "0.N.0"), never a raw byte lie
+// that would break the container's own arithmetic. The walk tests use
+// it to prove the no-op migrators moved NOTHING else.
+std::string rewrite_version_field(const std::string& container,
+                                   const std::string& to_version) {
+    std::string out = container;
+    const std::string mark = "\"version\": \"";
+    const auto pos = out.find(mark);
+    REQUIRE(pos != std::string::npos);
+    const auto vstart = pos + mark.size();
+    const auto vend = out.find('\"', vstart);
+    REQUIRE(vend != std::string::npos);
+    const auto from_len = vend - vstart;
+    const auto to_len = to_version.size();
+    out.replace(vstart, from_len, to_version);
+    // The container's u32 JSON length (offset 8, little-endian):
+    const std::int64_t delta =
+        static_cast<std::int64_t>(to_len) -
+        static_cast<std::int64_t>(from_len);
+    std::uint32_t len = 0;
+    for (int b = 0; b < 4; ++b)
+        len |= static_cast<std::uint32_t>(
+                   static_cast<unsigned char>(out[8 + b]))
+               << (8 * b);
+    len = static_cast<std::uint32_t>(
+        static_cast<std::int64_t>(len) + delta);
+    for (int b = 0; b < 4; ++b)
+        out[8 + b] = static_cast<char>(
+            (len >> (8 * b)) & 0xffu);
+    return out;
+}
+
 // The minimal honest operand: a fitted box node (id 1) — the same
 // form the corpus builders use, hand-written so the DOOR tests carry
 // their own document (no corpus dependency).
@@ -508,14 +543,18 @@ TEST_CASE("G6 m5 the migration: a 0.8-declaring file walks the "
         "cad0_g6m5_walk_eighth.CAD_0";
     native::save_file(tmp, sc, doc.camera);
     const std::string fresh = read_file(tmp);
-    CHECK(fresh.find("\"version\": \"0.9.0\"") != std::string::npos);
+    // K1 m10, ADR-0046 D6: the current writer declares 0.10.0 — the
+    // fresh save carries the TENTH era; the walk below proves the
+    // eighth step's bytes never moved (the ninth walked whole too).
+    // THE CONTAINER'S OWN LAW: a hand-edited version field moves the
+    // JSON length with it (the first two-digit minor is one byte
+    // longer), so the rewrite carries the u32 length prefix — the
+    // helper (below, the house's own form for every two-digit-era
+    // walk) keeps the file HONEST while it lies about its era.
+    CHECK(fresh.find("\"version\": \"0.10.0\"") != std::string::npos);
     {
-        std::string as_v8 = fresh;
-        const std::string v9 = "\"version\": \"0.9.0\"";
-        const std::string v8 = "\"version\": \"0.8.0\"";
-        const auto pos = as_v8.find(v9);
-        REQUIRE(pos != std::string::npos);
-        as_v8.replace(pos, v9.size(), v8);
+        const std::string as_v8 =
+            rewrite_version_field(fresh, "0.8.0");
         // The patched file LOADS whole (the eighth step walked, the
         // fitted box back), and its re-save is byte-identical to
         // the first (the no-op moved nothing but the number).
@@ -544,8 +583,9 @@ TEST_CASE("G6 m5 the migration: a 0.8-declaring file walks the "
         std::filesystem::remove(tmp_patched);
         std::filesystem::remove(tmp2);
     }
-    // The eighth step is REGISTERED (the chain's own hook).
-    CHECK(native::migrator_count() == 8);
+    // The chain's own hook (K1 m10, ADR-0046 D6): the ninth step
+    // joined — 0.9.0 → 0.10.0, the first two-digit minor.
+    CHECK(native::migrator_count() == 9);
     std::filesystem::remove(tmp);
 }
 

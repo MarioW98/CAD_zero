@@ -177,11 +177,16 @@ struct NativeVersion {
 // before it, the era lost nothing), 0.7.0 → 0.8.0 (ADR-0043
 // D6.5 — the step the v0.7-DECLARING golden now WALKS whole, the
 // additivity law's own promise: every byte travels, only the
-// version field moves) and 0.8.0 → 0.9.0 (ADR-0045 D7.2 — the
-// step the v0.8-DECLARING golden now WALKS whole, the third
-// capability bump's own promise: the chamfer's era began at 0.9,
-// nothing v0.8 carries is left behind).
-inline constexpr NativeVersion kNativeVersion{0, 9, 0};
+// version field moves), 0.8.0 → 0.9.0 (ADR-0045 D7.2 — the step
+// the v0.8-DECLARING golden now WALKS whole, the third capability
+// bump's own promise: the chamfer's era began at 0.9, nothing
+// v0.8 carries is left behind) and 0.9.0 → 0.10.0 (K1 m10,
+// ADR-0046 D6 — THE FIRST TWO-DIGIT MINOR, the fourth capability
+// bump's own rite: the cone's era begins at 0.10, every v0.9
+// byte travels whole — no door stands before it, the v0.9-DECLARING
+// golden WALKS the step, the anachronism gate at the payload
+// refuses a cone node in any file declaring < 0.10).
+inline constexpr NativeVersion kNativeVersion{0, 10, 0};
 
 // A Migrator transforms a parsed JSON document from `from_version` to
 // `to_version`. Registered in a chain indexed by the version pair. The
@@ -193,7 +198,10 @@ inline constexpr NativeVersion kNativeVersion{0, 9, 0};
 // no-op 0.7.0 → 0.8.0 upgrade (ADR-0043 D6.5, the additivity
 // law: every v0.7 byte travels whole) and the no-op 0.8.0 → 0.9.0
 // upgrade (ADR-0045 D7.2, the third capability bump: the chamfer's
-// era began at 0.9, every v0.8 byte travels whole).
+// era began at 0.9, every v0.8 byte travels whole) and the no-op
+// 0.9.0 → 0.10.0 upgrade (K1 m10, ADR-0046 D6, the fourth
+// capability bump: the cone's era begins at 0.10, every v0.9
+// byte travels whole).
 // Any file whose MAJOR.MINOR differs from the
 // current version and has no registered chain of steps fails with an
 // explicit error — except a v0.4-declaring file (the v0.5 door's
@@ -202,7 +210,7 @@ inline constexpr NativeVersion kNativeVersion{0, 9, 0};
 using Migrator = std::function<void(json::JsonValue&)>;
 
 void register_migrator(NativeVersion from, NativeVersion to, Migrator m);
-std::size_t migrator_count() noexcept; // test hook: 8 (0.1→0.2, 0.2→0.3, 0.3→0.4, 0.4→0.5, 0.5→0.6, 0.6→0.7, 0.7→0.8, 0.8→0.9)
+std::size_t migrator_count() noexcept; // test hook: 9 (0.1→0.2, 0.2→0.3, 0.3→0.4, 0.4→0.5, 0.5→0.6, 0.6→0.7, 0.7→0.8, 0.8→0.9, 0.9→0.10)
 
 // Parse "MAJOR.MINOR.PATCH" (e.g. "0.1.0"). Throws std::runtime_error
 // with an explicit message on malformed input.

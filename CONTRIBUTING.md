@@ -82,7 +82,7 @@ source that mentions a version speaks exactly one of them:
 | axis | today | spoken by |
 |---|---|---|
 | **Software** (the code shipping as a unit) | 0.1.0 | `project(VERSION ...)` in `CMakeLists.txt`, `version` in `pyproject.toml`, `CAD_0.__version__`, **git tags** (`v0.1.0-alpha`), [CHANGELOG.md](CHANGELOG.md) in the root |
-| **Format** (the `.CAD_0` document format) | v0.9.0 | `kNativeVersion` in `core/io/include/CAD_0/io/native.hpp`, the [ADR-0007](docs/adr/0007-native-format-versioning.md) series, the migrator chain, the `native_v0_x_0.CAD_0` goldens |
+| **Format** (the `.CAD_0` document format) | v0.10.0 | `kNativeVersion` in `core/io/include/CAD_0/io/native.hpp`, the [ADR-0007](docs/adr/0007-native-format-versioning.md) series, the migrator chain, the `native_v0_x_0.CAD_0` goldens |
 
 The rules:
 

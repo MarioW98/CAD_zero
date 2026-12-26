@@ -200,6 +200,27 @@ const bool kMigrator0708Registered [[maybe_unused]] = [] {
     return true;
 }();
 
+// The 0.9.0 -> 0.10.0 migrator (K1 m10, ADR-0046 D6): a deliberate
+// CONTENT no-op — THE FIRST TWO-DIGIT MINOR, the fourth capability
+// bump. v0.9 documents carry no cone nodes (the v0.9 writer never
+// emitted one: the cone rides the file since 0.10), so there is
+// nothing to rewrite: a cone node in a file that still declares
+// 0.9 is an anachronism the READER rejects at the payload (the
+// version check there). The entry exists so the chain
+// 0.1.0 → … → 0.10.0 is explicit, registered, and exercised by
+// the frozen goldens on every CI run — the v0_9 golden now WALKS
+// the ninth step, pinned by test.
+const bool kMigrator0910Registered [[maybe_unused]] = [] {
+    register_migrator(NativeVersion{0, 9, 0}, NativeVersion{0, 10, 0},
+                      [](json::JsonValue&) {
+                          // no-op by design — see ADR-0046 D6 (the
+                          // fourth capability bump: the cone's era
+                          // began at 0.10, every v0.9 byte travels
+                          // whole).
+                      });
+    return true;
+}();
+
 std::string version_to_string(const NativeVersion& v) {
     return std::to_string(v.major) + "." + std::to_string(v.minor) + "." +
            std::to_string(v.patch);
@@ -1329,6 +1350,27 @@ std::string serialize_document(const scene::Scene& s, const NativeCamera& cam,
                     .set("polar_semiaxis",
                          JsonValue(static_cast<double>(
                              node.ellipsoid->polar_semiaxis))));
+        } else if (node.kind == scene::NodeKind::Cone) {
+            // v0.10.0 (K1 m10, ADR-0046 D6): the five-dash family's
+            // exact-side PRIMITIVE — the recipe the census's
+            // serialization dash demanded, paid here (the
+            // ellipsoid's own form one kind over). The named fields
+            // (base_radius, height), never a raw struct image (the
+            // m4 padding lesson), never an address; the materialized
+            // exact body DERIVED state, never serialized (the recipe
+            // the truth, the loader's pass 2 the rebuild —
+            // attach_cone). The kind is guaranteed to carry the
+            // payload (add_cone_node's own invariant).
+            n.emplace_back("kind", JsonValue("cone"));
+            n.emplace_back(
+                "cone",
+                JsonValue(JsonObject{})
+                    .set("base_radius",
+                         JsonValue(static_cast<double>(
+                             node.cone->base_radius)))
+                    .set("height",
+                         JsonValue(static_cast<double>(
+                             node.cone->height))));
         } else if (node.kind == scene::NodeKind::FilletMulti) {
             // v0.8.0 (G5 m5, ADR-0043 D6.5): the fillet
             // CONTEMPORANEA — the multi-edge recipe, the EDGE→RADIUS
@@ -1790,6 +1832,23 @@ ParsedDocument parse_document(std::string_view text,
                         version_to_string(file_version) +
                         " writer ever emitted one: the file is not what "
                         "its version claims");
+            } else if (kind == "cone") {
+                node.kind = scene::NodeKind::Cone;
+                // The v0.10.0 payload (K1 m10, ADR-0046 D6). The same
+                // anachronism discipline: a file whose ORIGINAL
+                // version predates 0.10.0 cannot carry a cone node —
+                // no earlier writer ever emitted one: the file is not
+                // what its version claims.
+                if (file_version.major == 0 && file_version.minor < 10)
+                    throw std::runtime_error(
+                        "native format: node " + std::to_string(node.id) +
+                        " is an \"cone\" node but the file declares "
+                        + version_to_string(file_version) +
+                        " — cone nodes are the v0.10.0 payload (K1 "
+                        "m10, ADR-0046 D6) and no " +
+                        version_to_string(file_version) +
+                        " writer ever emitted one: the file is not what "
+                        "its version claims");
             } else if (kind == "fillet_multi") {
                 node.kind = scene::NodeKind::FilletMulti;
                 // The v0.8.0 payload (G5 m5, ADR-0043 D6.5). The same
@@ -1848,7 +1907,7 @@ ParsedDocument parse_document(std::string_view text,
                     "native format: unknown node \"kind\" \"" + kind +
                     "\" (this build reads Sdf, \"mesh\", \"sketch\", "
                     "\"fillet\", \"fillet_multi\", \"ellipsoid\", "
-                    "\"chamfer\" and \"chamfer_multi\" "
+                    "\"cone\", \"chamfer\" and \"chamfer_multi\" "
                     "nodes; the file was "
                     "likely written by a newer CAD_0 version)");
             }
@@ -1858,6 +1917,7 @@ ParsedDocument parse_document(std::string_view text,
             node.kind == scene::NodeKind::Fillet ||
             node.kind == scene::NodeKind::FilletMulti ||
             node.kind == scene::NodeKind::Ellipsoid ||
+            node.kind == scene::NodeKind::Cone ||
             node.kind == scene::NodeKind::Chamfer ||
             node.kind == scene::NodeKind::ChamferMulti) {
             node.mesh_dirty = true; // re-tessellate SDF caches after load;
@@ -1888,6 +1948,8 @@ ParsedDocument parse_document(std::string_view text,
                 node.name = "FilletMulti_" + std::to_string(node.id); break;
             case scene::NodeKind::Ellipsoid:
                 node.name = "Ellipsoid_" + std::to_string(node.id); break;
+            case scene::NodeKind::Cone:
+                node.name = "Cone_" + std::to_string(node.id); break;
             case scene::NodeKind::Chamfer:
                 node.name = "Chamfer_" + std::to_string(node.id); break;
             case scene::NodeKind::ChamferMulti:
@@ -2317,7 +2379,57 @@ ParsedDocument parse_document(std::string_view text,
             continue;
         }
 
-        if (node.kind == scene::NodeKind::Ellipsoid) {
+        if (node.kind == scene::NodeKind::Cone) {
+            // v0.10.0 (K1 m10, ADR-0046 D6): the cone payload — the
+            // five-dash family's recipe, the serialization dash paid
+            // as the ellipsoid paid its. The NAMED FIELDS
+            // (base_radius, height), the VALUE class the loader's
+            // (finite and > 0, the ADR-0029 family): corruption of
+            // this class is a loud load error, never a default,
+            // never a best-effort guess. No builder, no params, no
+            // body, no operation, no mesh — the representations
+            // never mix. The body is DERIVED state: the pass-2 tail
+            // re-materializes it from the recipe (attach_cone),
+            // deterministically.
+            for (const char* leftover :
+                 {"builder", "params", "body", "operation", "mesh"})
+                if (node_v.find(leftover))
+                    throw std::runtime_error(
+                        "native format: node " +
+                        std::to_string(node.id) +
+                        " is an \"cone\" node but carries a field \"" +
+                        std::string(leftover) + "\" — the cone is a "
+                        "primitive recipe; the representations never "
+                        "mix (ADR-0046 D6).");
+            const JsonValue& co = node_v.at("cone");
+            if (!co.is_object())
+                type_error("object for node \"cone\"", co);
+            brep::ConeRecipe recipe{};
+            if (const JsonValue* br = co.find("base_radius")) {
+                if (!br->is_number())
+                    type_error("number for cone base_radius", *br);
+                recipe.base_radius = br->as_number();
+            }
+            if (const JsonValue* hh = co.find("height")) {
+                if (!hh->is_number())
+                    type_error("number for cone height", *hh);
+                recipe.height = hh->as_number();
+            }
+            if (!(recipe.base_radius > 0.0) ||
+                !std::isfinite(recipe.base_radius) ||
+                !(recipe.height > 0.0) || !std::isfinite(recipe.height))
+                throw std::runtime_error(
+                    "native format: node " + std::to_string(node.id) +
+                    " cone recipe: base_radius and height must be "
+                    "finite and > 0 (base_radius=" +
+                    std::to_string(recipe.base_radius) + ", height=" +
+                    std::to_string(recipe.height) +
+                    ") — the cone degenerates (the ADR-0029 family, "
+                    "the typed value class).");
+            node.cone = std::move(recipe);
+            doc.nodes.push_back(std::move(node));
+            continue;
+        } else if (node.kind == scene::NodeKind::Ellipsoid) {
             // v0.7.0 (K1 m3, ADR-0042 D6): the ellipsoid payload — the
             // exact-side PRIMITIVE's recipe, the sphere's debt paid as
             // a pattern. The NAMED FIELDS (the semiaxes), the VALUE

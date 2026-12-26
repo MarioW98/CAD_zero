@@ -257,6 +257,16 @@ inline OperationRebuildResult rebuild_operations_core(
         attach_ellipsoid(*n);
         if (notify) notify(n->id);
     }
+
+    // THE CONE NODES (K1 m10, ADR-0046 D6): the five-dash family's
+    // primitive re-runs the same way — no operands, no ordering, no
+    // refusal path (the value class the loader's own door), the
+    // body derived state rebuilt from the recipe.
+    for (SceneNode* n : nodes) {
+        if (!n->cone.has_value()) continue;
+        attach_cone(*n);
+        if (notify) notify(n->id);
+    }
     return result;
 }
 

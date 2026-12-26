@@ -119,9 +119,18 @@ struct CylRec {
     }
 };
 
+// The five-dash family's payload (K1 m10, ADR-0046 D4): the cone's
+// own parameters — the base radius, the height, the placement
+// origin — the registered row-8 mathematics' inputs, typed in the
+// reader below (the payload-free refusal's own shape, widened by
+// the writer that reaches it).
+struct ConeRec {
+    math::Vec3d origin{};
+    double base_radius{0.0};
+    double height{0.0};
+};
 // The families the table refuses without payload mathematics — the
 // family NAME is all the record needs (the registered refusals).
-struct ConeRec {};
 struct TorusRec {};
 struct NoSurfaceRec {};
 struct UnknownFamilyRec {};
@@ -200,7 +209,13 @@ struct SsiSurfaceReader : SurfaceVisitor {
         r.rec = c;
     }
 
-    void visit(const ConeSurface&) override { r.rec = ConeRec{}; }
+    void visit(const ConeSurface& c) override {
+        ConeRec k;
+        k.origin = c.origin();
+        k.base_radius = c.base_radius();
+        k.height = c.height();
+        r.rec = k;
+    }
     void visit(const TorusSurface&) override { r.rec = TorusRec{}; }
 
     void visit(const EllipsoidSurface& s) override {
@@ -377,16 +392,22 @@ SsiResult refusal_for(const SurfRecord& ra, const SurfRecord& rb,
                              std::string("×") + family_name(rb.family);
 
     if (has_cone) {
+        // K1 m10, ADR-0046 D4: the writer EXISTS — the plane×cone ⊥
+        // entry answers above; what reaches THIS branch is every
+        // other pair (the quartic classes, the oblique secants) —
+        // refused with the pair named, the register's own words
+        // kept honest: out of the table by scope, never secrecy.
         return wall(out,
-            "ssi_query: " + pair + " — the cone mathematics is REGISTERED "
-            "for the record (ADR-0033 D1.1 row 8: the ⊥ circle at "
-            "constant slant, the through-apex ruling pair, the oblique "
-            "conics refused — the secant family, the sinusoid's sibling) "
-            "and stays unreachable: no writer exists, and none is "
-            "designed in G2 (a tapered extrude is a feature decision of "
-            "its own). Remedy: none needed — no authored path reaches a "
-            "cone face today; the pair is out of the table by scope, "
-            "not by secrecy.");
+            "ssi_query: " + pair + " — outside the landed table "
+            "(the cone's reachable entry is plane×cone perpendicular "
+            "to the axis, K1 m10 ADR-0046 D4; the oblique sections are "
+            "the secant family, the sinusoid's sibling — refused; the "
+            "cone×cone and cylinder×cone pairs are the quartic class "
+            "on the conic pair, Bézout named — option (i), the wall, "
+            "ADR-0033 D1.1 row 8's own register). Remedy: reorient the "
+            "operands (cut perpendicular to the cone's axis), accept "
+            "the faceted path, or await the boolean unit's "
+            "cut-aware extension.");
     }
     if (has_ellipsoid && !has_plane && !has_cyl) {
         // The probe's remaining pairs (K1 m3, ADR-0042 D5): the
@@ -559,6 +580,107 @@ SsiResult entry_plane_sphere(const PlaneRec& pl, const SphereRec& sp,
         sph_dom.frame_azimuth = pl.u_axis;
         sph_dom.pcurves.push_back(latitude_pc(latitude_v(-d, R)));
     }
+    return out;
+}
+
+// ENTRY 8: plane × cone ⊥ axis (either order) — the registered row
+// (ADR-0033 D1.1, K1 m10 ADR-0046 D4): the mathematics the table
+// carried FOR THE RECORD, executable since the writer's birth, for
+// the orientation family the writer makes REACHABLE. The cone's
+// axis is +Y by construction (the class's own frame); the cut
+// plane must be ⊥ to it — the band test in the comparison form
+// entry 4 pins (cancellation-free). The dispositions, registered
+// before the code:
+//   * ⊥ at height y₀ ∈ [0, h): the CIRCLE at constant slant
+//     ρ(y₀) = r(1−y₀/h) — Circle2 on the plane's domain, Line2
+//     v = y₀ on the cone's (v IS the height: the parameter line,
+//     the registration's own "t = const"; y₀ = 0 reads the base
+//     rim circle, the row's own degenerate);
+//   * ⊥ through the apex (the band at y₀ = h): the tangent POINT
+//     (the section circle's own limit, the double ruling's);
+//   * beyond [0−tol, h+tol]: Empty ("separate");
+//   * EVERYTHING ELSE — the oblique plane (the secant family,
+//     t(θ) = d/(n·û(θ)), the sinusoid's sibling), the vertical
+//     through-axis plane (the ruling PAIR, typable and registered
+//     but awaiting its orientation class's consumer), the tangent
+//     plane along one ruling (the double ruling, the same wait):
+//     THE WALL BY NAME, option (i), the pair named in the refusal.
+SsiResult entry_plane_cone(const PlaneRec& pl, const ConeRec& co,
+                           SsiResult& out, double tol,
+                           SsiDomainAnswer& plane_dom,
+                           SsiDomainAnswer& cone_dom) {
+    const math::Vec3d axis{0.0, 1.0, 0.0};
+    const double r = co.base_radius;
+    const double h = co.height;
+    // The ⊥ band test (the comparison form, entry 4's own
+    // discipline — the oblique class refused BEFORE any circle
+    // math, the pair named).
+    const double perp = std::abs(pl.normal.dot(axis));
+    if (perp < 1.0 - tol) {
+        return wall(out,
+                    "ssi_query: plane×cone oblique (or vertical) - "
+                    "the section is the secant family t(theta) = "
+                    "d/(n.u_hat(theta)), the sinusoid's sibling "
+                    "(the oblique conics), or the through-axis "
+                    "ruling pair and the tangent double ruling, "
+                    "typable and REGISTERED (ADR-0033 D1.1 row 8) "
+                    "but outside this entry's perpendicular family "
+                    "and without a consumer today: option (i), the "
+                    "wall. Remedy: reorient the operands (cut "
+                    "perpendicular to the cone's axis), or accept "
+                    "the faceted path.");
+    }
+    // The section's height: the cone's origin read against the
+    // plane, on the axis (the ⊥ family's own coordinate — the
+    // plane's y-level where the axis pierces it).
+    const double y0 = (pl.origin - co.origin).dot(axis);
+    // Empty, beyond the band (the comparison form).
+    if (y0 < -tol || y0 > h + tol) {
+        out.kind = SsiResult::Kind::Empty;
+        out.message = "separate (the plane clears the cone: the "
+                      "section height y0 = " + num(y0) +
+                      " outside [0, " + num(h) + "])";
+        return out;
+    }
+    // The apex band: the tangent point (the circle's own limit,
+    // the tie resolved by the canonical key — never a shrunk
+    // circle, the m4 lesson).
+    if (h - y0 <= tol) {
+        out.kind = SsiResult::Kind::Point;
+        out.point = co.origin + math::Vec3d{0.0, h, 0.0};
+        out.message = "the tangent point (the plane through the "
+                      "apex: the section circle collapses, the "
+                      "double ruling's own limit, the registered "
+                      "row-8 tie)";
+        return out;
+    }
+    // The circle at constant slant: ρ(y₀) = r(1−y₀/h), the foot on
+    // the axis, the plane's own frame for the Circle2.
+    const double rho = r * (1.0 - y0 / h);
+    const math::Vec3d foot = co.origin + math::Vec3d{0.0, y0, 0.0};
+    SsiCurve c;
+    c.kind = SsiCurve::Kind::Circle;
+    c.center = foot;
+    c.radius = rho;
+    c.u_ref = pl.u_axis;
+    c.v_ref = pl.v_axis;
+    out.curves.push_back(c);
+    out.kind = SsiResult::Kind::Circle;
+    out.message = "the circle at constant slant (rho = " + num(rho) +
+                  " at y = " + num(y0) + ", the registered row-8 "
+                  "disposition)";
+    // The plane-domain p-curve: the Circle2 at the foot's domain
+    // coordinates (the same numbers the sketcher would read).
+    const math::Vec3d rel = foot - pl.origin;
+    const math::Vec2d cu{rel.dot(pl.u_axis), rel.dot(pl.v_axis)};
+    plane_dom.pcurves.push_back(pcurve_circle(cu, rho, /*hole=*/false));
+    // The cone-domain p-curve: the Line2 v = y₀ — the parameter
+    // line, the registration's own "t = const" (the stored frame
+    // serves: the axis is INTRINSIC to the class, no re-frame).
+    cone_dom.pcurves.push_back(
+        pcurve_segment(math::Vec2d{0.0, y0},
+                       math::Vec2d{kTwoPi, y0},
+                       /*interior_left=*/true));
     return out;
 }
 
@@ -1333,6 +1455,17 @@ SsiResult ssi_query(const BRepBody& body_a, FaceId face_a,
         // general pair the wall ---------------------------------------
         [&](const EllipsoidRec& e1, const EllipsoidRec& e2) {
             return entry_ellipsoid_ellipsoid(e1, e2, out, tol);
+        },
+
+        // ---- ENTRY 8 (K1 m10, ADR-0046 D4): plane × cone ⊥ axis
+        // (either order) — the registered row's reachable family.
+        [&](const PlaneRec& pl, const ConeRec& co) {
+            return entry_plane_cone(pl, co, out, tol,
+                                     out.a, out.b);
+        },
+        [&](const ConeRec& co, const PlaneRec& pl) {
+            return entry_plane_cone(pl, co, out, tol,
+                                     out.b, out.a);
         },
 
         // ---- THE WALL: the single generic fallback (the refusal

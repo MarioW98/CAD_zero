@@ -73,7 +73,11 @@
 #include "CAD_0/brep/analytic.hpp"
 #include "CAD_0/brep/naming.hpp"
 
+#include <cmath>
+#include <cstdint>
 #include <memory>
+#include <stdexcept>
+#include <string>
 
 namespace CAD_0::brep {
 
@@ -637,7 +641,205 @@ inline std::unique_ptr<BRepBody> make_cylinder(double radius,
     return body;
 }
 
-// Create a regular tetrahedron B-Rep body — ADR-0022 §5.
+// The cone's recipe (K1 m10, ADR-0046 D6): the five-dash family's
+// own parameters — NAMED FIELDS in the file (never a raw struct
+// image, never an address: the m4 padding lesson, standing, the
+// ellipsoid's own form one kind over). The materialized exact body
+// is DERIVED state, rebuilt from these two numbers by the same
+// pass that materializes every recipe.
+struct ConeRecipe {
+    double base_radius{0.0};
+    double height{0.0};
+};
+
+// Create a cone B-Rep body — the wall patch plus the base disc —
+// with a seam wire (K1 m10, ADR-0046 D1: the five-dash family's
+// writer, the cylinder's own topology one family over).
+//
+// Topology: 3V / 3E / 2F, χ = V−E+F−H = 2. The apex is the
+// parametrization's degenerate point (the u-circle collapses at
+// v = h) and carries NO co-edges — the sphere's pole discipline
+// one family over. The seam edge (the meridian at u = 0, rim →
+// apex) is used twice by the wall's single loop: once forward and
+// once reversed — the sphere's own closed-manifold pattern.
+//
+// Vertex layout (base radius r, height h, axis +Y, base at y=0):
+//   v_apex = (0,  h, 0)    (the apex, v = h)
+//   v_rim1 = (+r, 0, 0)    (the seam-side rim vertex, u = 0)
+//   v_rim2 = (−r, 0, 0)    (the antipode, u = π)
+//
+// Edges (the cylinder's own numbering one family over — the top
+// rim pair gone with the apex):
+//   0: e_rim1  v_rim1 → v_rim2   (base arc, +Z half — u: 0 → π)
+//   1: e_rim2  v_rim2 → v_rim1   (base arc, −Z half — u: π → 2π)
+//   2: e_seam  v_rim1 → v_apex   (the seam meridian at u = 0)
+//
+// Faces:
+//   0: the wall (ConeSurface)  loop: [e_seam fwd (RIGHT up),
+//                                     e_seam rev (LEFT down),
+//                                     e_rim2 rev, e_rim1 rev (east)]
+//   1: the base (PlaneSurface, −Y)  loop: [e_rim1 fwd, e_rim2 fwd]
+//
+// The trimming (the G1 unit 2 contract, the cylinder's own walk):
+// the wall's region is the slit rectangle [0,2π] × [0,h] of the
+// surface's (u,v) domain — u the FLIPPED azimuth (G2-u3 m3: u =
+// −azimuth, the third component negated), v the HEIGHT
+// coordinate (evaluate returns y = v, the class's own
+// parametrization). The CCW boundary walk is bottom-east (v = 0:
+// e_rim1 then e_rim2, the full rim circle), right seam UP (u =
+// 2π: e_seam reversed, rim1 → apex on the walk's RIGHT edge),
+// the top DEGENERATE (v = h: the apex, no co-edge), left seam
+// DOWN (u = 0: e_seam forward, apex → rim1 on the LEFT edge) —
+// the pole edges carry no co-edges, so the 3D loop is the seam
+// pair flanking the rim pair:
+//   rim arcs:   Line2 (0,0) → (π,0) and (π,0) → (2π,0);
+//   seam fwd:   the LEFT edge,  Line2 (0,h) → (0,0);
+//   seam rev:   the RIGHT edge, Line2 (2π,0) → (2π,h).
+// All carry material on the left (the rectangle's interior).
+//
+// The base disc's region is the disc in its own plane domain —
+// the rim circle walked CCW (seen from −Y, the outward side) as
+// two π-sweep Arc2, the cylinder's add_cap_face pattern verbatim
+// (the frame (Z,−X) at −Y putting v_rim1 at domain angle −π/2 and
+// the antipode at +π/2, the caps' own table).
+inline std::unique_ptr<BRepBody> make_cone(double base_radius,
+                                           double height,
+                                           math::Vec3d origin = {},
+                                           geometry::FeatureId feature = {}) {
+    // The value class (the ADR-0029 family, the ellipsoid's own
+    // gate): a non-positive radius degenerates the base to a
+    // point, a non-positive height collapses the apex onto the
+    // base — refused LOUDLY with the remedy, never a best-effort
+    // body.
+    if (!(base_radius > 0.0) || !std::isfinite(base_radius) ||
+        !(height > 0.0) || !std::isfinite(height))
+        throw std::invalid_argument(
+            "make_cone: base_radius and height must be finite and "
+            "> 0 (got base_radius=" + std::to_string(base_radius) +
+            ", height=" + std::to_string(height) +
+            ") - a non-positive radius degenerates the base circle, "
+            "a non-positive height collapses the apex onto the base "
+            "(the ADR-0029 family, the typed value class).");
+
+    auto body = std::make_unique<BRepBody>();
+    auto& shell = body->solid.shell_mut();
+    shell.set_closed(true);
+
+    // 3 vertices: the apex and the rim pair.
+    body->vertices = {
+        Vertex{origin + math::Vec3d{0,  height, 0}},  // v_apex (id 0)
+        Vertex{origin + math::Vec3d{ base_radius, 0, 0}},  // v_rim1 (id 1)
+        Vertex{origin + math::Vec3d{-base_radius, 0, 0}},  // v_rim2 (id 2)
+    };
+    for (std::size_t i = 0; i < body->vertices.size(); ++i)
+        body->vertices[i].set_id(static_cast<VertexId>(i));
+
+    // 3 edges. The NAME in the same pass (ADR-0036 D1):
+    // kConeEdgeRoles' rim1/rim2/seam — the cylinder's own
+    // vocabulary one family over, the top pair gone with the apex.
+    body->edges = {
+        Edge{1, 2},  // e_rim1: v_rim1 → v_rim2   (+Z half)
+        Edge{2, 1},  // e_rim2: v_rim2 → v_rim1   (−Z half)
+        Edge{1, 0},  // e_seam: v_rim1 → v_apex    (u = 0)
+    };
+    for (std::size_t i = 0; i < body->edges.size(); ++i) {
+        body->edges[i].set_id(static_cast<EdgeId>(i));
+        const geometry::SubshapeRef ref =
+            geometry::SubshapeRef{}.push(static_cast<std::uint32_t>(i));
+        body->edges[i].set_shape_id({feature, ref, {}});
+        body->edges[i].set_name(naming::render_name(
+            feature, ref, naming::kConeNaming.edges()));
+    }
+
+    // Face 0: the wall — the slit rectangle's CCW walk in the
+    // (u,v) window [0,2π]×[0,h], the cylinder's own order one
+    // family over (right seam UP, the top walk DEGENERATE at the
+    // apex — no co-edge, the sphere's pole discipline, left seam
+    // DOWN, bottom east):
+    //   (2π,0) → (2π,h) → (0,h) → (0,0) → (π,0) → (2π,0)
+    // — four Line2, chained with no jump, material on the left.
+    {
+        Face face(std::make_shared<ConeSurface>(base_radius, height,
+                                                origin));
+        Loop loop;
+        const auto wall_line = [](math::Vec2d a, math::Vec2d b) {
+            return pcurve_segment(a, b, /*interior_left=*/true);
+        };
+        // The window payloads: the exact world's double span, the
+        // domain's own double (the v IS the height — the class's
+        // own parametrization, no rescaling).
+        CoEdge seam_right{2, false};  // v_rim1 → v_apex: the RIGHT
+        seam_right.set_p_curve(
+            wall_line({detail::kTwoPi, 0.0}, {detail::kTwoPi, height}));
+        CoEdge seam_left{2, true};  // v_apex → v_rim1: the LEFT edge
+        seam_left.set_p_curve(
+            wall_line({0.0, height}, {0.0, 0.0}));
+        CoEdge rim_east1{1, true};  // v_rim1 → v_rim2: u 0 → π
+        rim_east1.set_p_curve(
+            wall_line({0.0, 0.0}, {detail::kPi, 0.0}));
+        CoEdge rim_east2{0, true};  // v_rim2 → v_rim1: u π → 2π
+        rim_east2.set_p_curve(
+            wall_line({detail::kPi, 0.0}, {detail::kTwoPi, 0.0}));
+        loop.add_coedge(seam_right);
+        loop.add_coedge(seam_left);
+        loop.add_coedge(rim_east1);
+        loop.add_coedge(rim_east2);
+        face.add_loop(std::move(loop));
+        face.set_id(0);
+        {
+            // The NAME in the same pass (ADR-0036 D1):
+            // kConeFaceRoles' 'cone'.
+            const geometry::SubshapeRef ref =
+                geometry::SubshapeRef{}.push(0u);
+            face.set_shape_id({feature, ref, {}});
+            face.set_name(naming::render_name(
+                feature, ref, naming::kConeNaming.faces()));
+        }
+        shell.add_face(std::move(face));
+    }
+
+    // Face 1: the base — the planar disc at y = 0, the rim circle
+    // walked CCW as two π-sweep Arc2 in the plane's own (u,v)
+    // frame (the cylinder's add_cap_face pattern verbatim; the
+    // −Y frame puts v_rim1 at domain angle −π/2 and the antipode
+    // at +π/2 — the caps' own table, pinned by the same goldens).
+    {
+        Face face(std::make_shared<PlaneSurface>(
+            origin, math::Vec3d{0, -1, 0}));
+        Loop loop;
+        {
+            CoEdge first{0, false};
+            first.set_p_curve(pcurve_arc(math::Vec2d{0, 0},
+                                         base_radius,
+                                         /*hole=*/false,
+                                         -0.5 * detail::kPi,
+                                         detail::kPi));
+            CoEdge second{1, false};
+            second.set_p_curve(pcurve_arc(math::Vec2d{0, 0},
+                                           base_radius,
+                                           /*hole=*/false,
+                                           0.5 * detail::kPi,
+                                           detail::kPi));
+            loop.add_coedge(first);
+            loop.add_coedge(second);
+        }
+        face.add_loop(std::move(loop));
+        face.set_id(1);
+        {
+            // The NAME in the same pass (ADR-0036 D1):
+            // kConeFaceRoles' 'base'.
+            const geometry::SubshapeRef ref =
+                geometry::SubshapeRef{}.push(1u);
+            face.set_shape_id({feature, ref, {}});
+            face.set_name(naming::render_name(
+                feature, ref, naming::kConeNaming.faces()));
+        }
+        shell.add_face(std::move(face));
+    }
+
+    link_radial_edges(*body);
+    return body;
+}
 //
 // 4 vertices, 6 edges, 4 triangular faces, 1 shell. χ = 4 − 6 + 4 = 2.
 // Every vertex has valence 3; every edge is shared by exactly 2 faces.

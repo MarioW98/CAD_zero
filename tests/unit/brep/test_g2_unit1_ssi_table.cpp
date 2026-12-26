@@ -825,7 +825,12 @@ TEST_CASE("G2-U1 the wall: landed pairs, no-writer families, the fillet's regist
             *cone, 0, *sph, face_of_family(*sph, "sphere"), kTol);
         CHECK(r.kind == SsiResult::Kind::OutOfTable);
         CHECK(r.message.find("cone") != std::string::npos);
-        CHECK(r.message.find("no writer") != std::string::npos);
+        // K1 m10, ADR-0046 D4: the cone's writer EXISTS — the refusal's
+        // own words moved with it ('no writer' was the pre-writer era):
+        // the pair is outside the LANDED table (the reachable entry is
+        // plane×cone ⊥ axis; this quartic pair is Bézout-named).
+        CHECK(r.message.find("outside the landed table") !=
+              std::string::npos);
     }
     // The torus: registered for the fillet's unit (rows 9–10), where
     // the construction consumes the entries — declared, not discovered.

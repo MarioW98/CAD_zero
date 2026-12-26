@@ -624,6 +624,31 @@ void bind_brep(nb::module_& m) {
         "trim [0,2pi]x[0,pi], the names 'elp#F:ellipsoid' and\n"
         "'elp#F:seam' (the ADR-0036 D1 stamp). Raises ValueError for\n"
         "the semiaxis class (finite and > 0, the ADR-0029 family).");
+    // THE FIVE-DASH FAMILY'S WRITER (K1 m10, ADR-0046): the cone —\n"
+    // the family that crosses the census, queryable from Python\n"
+    // (the make_box / make_ellipsoid precedent — the census reads\n"
+    // the writer through the binding).\n"
+    brep_mod.def(
+        "make_cone",
+        [](double base_radius, double height,
+           const CAD_0::math::Vec3f& origin, std::uint64_t feature) {
+            return CAD_0::brep::make_cone(
+                base_radius, height,
+                CAD_0::math::Vec3d{origin.x, origin.y, origin.z},
+                CAD_0::geometry::FeatureId{feature});
+        },
+        nb::arg("base_radius"), nb::arg("height"),
+        nb::arg("origin") = CAD_0::math::Vec3f{0, 0, 0},
+        nb::arg("feature") = 0,
+        "The cone factory (K1 m10, ADR-0046 D1): the base circle\n"
+        "radius at the origin's y, the apex at height above it —\n"
+        "the wall patch plus the base disc (3V/3E/2F, chi=2, the\n"
+        "cylinder's own topology one family over, the apex the\n"
+        "degenerate vertex), the slit-rectangle trim [0,2pi]x[0,h]\n"
+        "on the flipped u, the names 'con#F:cone', 'con#F:base',\n"
+        "'con#F:rim1', 'con#F:rim2', 'con#F:seam' (the ADR-0036 D1\n"
+        "stamp). Raises ValueError for the value class (finite and\n"
+        "> 0, the ADR-0029 family).");
     // THE POLYGON UNION (H2-u5 m2, ADR-0025 + ADR-0037 D3): the door
     // reachable from Python — the three cases of the wall map's one
     // refusing brick answer (the crossing pair, the diagonal, the
