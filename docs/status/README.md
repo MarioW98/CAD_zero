@@ -118,10 +118,13 @@ what those runs verify, day after day:
   rather than answer with a wrong sign (a watertight tessellator
   is the registered follow-up).
 - **The desktop app** (PySide6) — registry-driven Create menu
-  (the SDF builders' loop untouched, K1 m11: the exact-sphere
-  KIND voice rides the sketch's own precedent — a node kind, not
-  a builder; the cone's and ellipsoid's voices the SAME seat's
-  next morso, registered), feature tree,
+  (the SDF builders' loop untouched, K1 m12: the seat COMPLETED —
+  the three exact KIND voices ride the sketch's own precedent, a
+  node kind never a builder: the sphere (m11), the cone and the
+  ellipsoid (m12, ADR-0048 — the clause "the cone's and
+  ellipsoid's voices the SAME seat's next morso, registered"
+  consumed at the seat that declared it), each born from the
+  goldens' own numbers), feature tree,
   parametric property panel, undo/redo, viewport
   picking with 3D highlight, STL/OBJ import, STL/OBJ/3MF export,
   **booleans as tree features** ([ADR-0027](../adr/0027-phase-f-boolean-feature-slice.md)),
@@ -430,6 +433,45 @@ morso as ever (the register's own words stand).**
 TAVOLA PIENA — the last dash paid by ITS OWN CONSUMER, the UI door
 the ADR-0042 seat registered ("the first UI consumer is its own
 morso"): 42 PASS cells, 0 dashes over 42, the census COMPLETO.
+
+**K1 m12 (2026-12-26, the seat completes — ADR-0048): THE CONE'S
+AND THE ELLIPSOID'S CREATE VOICES, the exact world's whole door.
+NOT a dash — the census TAVOLA PIENA stands (42/42, m11); the
+three seats that declared this morso (the register's desktop-app
+row, ADR-0047's Neutral and D1 scope note: "the NEXT consumer's
+morso on the same registered seat") consumed whole. THE SCENE
+SURFACE ×2 (ADR-0048 D1): restore_cone_node / restore_ellipsoid_node
+(the id-stable redo, ADR-0027 D2's LIFO law — the sphere's own
+contract one and two families over) and the silent recipe edits
+set_cone_base_radius / set_cone_height /
+set_ellipsoid_equatorial_radius / set_ellipsoid_polar_semiaxis
+(the class-1 ONE-mutation road, the OTHER field at its authored
+value, the body re-materialized by the same pass the loader
+walks, the value class the only door). THE BINDING (D2): the
+create voice add_cone_node (the missing one) + the restore/edit
+voices — ONE registration per name (the m11 correttiva's own
+law) + the six node properties (cone_base_radius, cone_height,
+cone_brep, ellipsoid_equatorial, ellipsoid_polar, ellipsoid_brep
+— the panel's own door). THE UI DOOR (D3): "Create Exact C&one"
+and "Create Exact &Ellipsoid" (KIND voices, the sketch's
+precedent; the defaults the goldens' own — cone 1.1/2.3 the m10
+corpus, ellipsoid 0.75/0.5 the v0.7 guide case), the CON/ELP
+tree rows (kConeNaming/kEllipsoidNaming tokens), the panel's
+editable recipes + the read-only born names/counts/volume (the
+report module's answers, the register's cited V = πr²h/3 and
+V = 4/3·πa²c never recomputed), ONE undo per act, the deferred
+panel refresh. THE ASYNC LADDER (D4): "cone" joins
+_DERIVABLE_KINDS — the m11 correttiva's own lesson paid before
+the hands (a missing kind renders the edit's mesh stale).
+NO-BUMP (D5): kNativeVersion{0,11,0} UNTOUCHED, no migrator, no
+golden byte — the cone rode the file since v0.10, the ellipsoid
+since v0.7; the census's columns already PASS, this morso adds
+the UI door alone. The rite: the kernel suite + the m12 TU (the
+id-stable restore and the silent edits, the closed forms at
+1e-12) + the py suite green in the sandbox's columns; the GL
+pair, clang-19 and the 3.10 floor ride the CI; the maintainer's
+click-test on the two voices PENDING (the AI-draft law, ADR-0047's
+own form).
 THE RECIPE (the audit's own finding, quoted entire in the ADR's
 Context): NodeKind::Sphere — the exact-side PRIMITIVE's own node
 kind, the payload the recipe ALONE (SphereRecipe — the radius, ONE

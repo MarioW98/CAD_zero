@@ -296,6 +296,25 @@ class MainWindow(QMainWindow):
             exact_sphere_action.triggered.connect(
                 self._create_exact_sphere)
             create_menu.addAction(exact_sphere_action)
+            # The seat completes (K1 m12, ADR-0048): the cone's and
+            # the ellipsoid's own KIND voices — the SAME precedent
+            # (never a builder-registry one; their kinds are the
+            # vocabulary, ADR-0046 D1/ADR-0042 D6), the sphere's own
+            # pattern one and two families over, the register's own
+            # clause ("the SAME seat's next morso") paid at the door
+            # it named. The order is the family's register row: the
+            # cone (m10), then the ellipsoid (m3, the first complete
+            # row) — the register decides, the menu follows.
+            exact_cone_action = QAction(
+                "Create Exact C&one", self)
+            exact_cone_action.triggered.connect(
+                self._create_exact_cone)
+            create_menu.addAction(exact_cone_action)
+            exact_ellipsoid_action = QAction(
+                "Create Exact &Ellipsoid", self)
+            exact_ellipsoid_action.triggered.connect(
+                self._create_exact_ellipsoid)
+            create_menu.addAction(exact_ellipsoid_action)
 
         # ----- Feature menu -----
         # The feature-creation commands: Extrude consumes a sketch and
@@ -1076,6 +1095,21 @@ class MainWindow(QMainWindow):
                 # two never collide in the tree.
                 type_label = "SPH"
                 type_key = "feat_sphere"
+            elif node.kind == "cone":
+                # The exact cone primitive's own row (K1 m12,
+                # ADR-0048): the three-letter token `con`
+                # (kConeNaming's FeatureKind), the same vocabulary
+                # the family's own rows ride. The cone rode the file
+                # since v0.10 (K1 m10); the UI row is this morso's.
+                type_label = "CON"
+                type_key = "feat_cone"
+            elif node.kind == "ellipsoid":
+                # The exact ellipsoid primitive's own row (K1 m12,
+                # ADR-0048): the token `elp` (kEllipsoidNaming's
+                # FeatureKind). The ellipsoid rode the file since
+                # v0.7 (K1 m3); the UI row is this morso's.
+                type_label = "ELP"
+                type_key = "feat_ellipsoid"
             else:
                 type_label = "Mesh" if node.kind == "mesh" else "SDF"
                 type_key = None
@@ -1132,6 +1166,29 @@ class MainWindow(QMainWindow):
                 self._node_types[node.id] = "feat_sphere"
                 self._node_params[node.id] = {
                     "radius": float(node.sphere_radius)}
+                continue
+            if node.kind == "cone":
+                # The exact cone's own fields (K1 m12, ADR-0048):
+                # the recipe's TWO numbers the panel edits (the
+                # silent-edit contract — set_cone_base_radius /
+                # set_cone_height, ONE field per act), the file the
+                # citizen since v0.10 (a loaded cone edits exactly
+                # like a born one — the round-trip's own proof).
+                self._node_types[node.id] = "feat_cone"
+                self._node_params[node.id] = {
+                    "base_radius": float(node.cone_base_radius),
+                    "height": float(node.cone_height)}
+                continue
+            if node.kind == "ellipsoid":
+                # The exact ellipsoid's own fields (K1 m12,
+                # ADR-0048): the recipe's TWO numbers the panel
+                # edits (set_ellipsoid_equatorial_radius /
+                # set_ellipsoid_polar_semiaxis, ONE field per act),
+                # the file the citizen since v0.7.
+                self._node_types[node.id] = "feat_ellipsoid"
+                self._node_params[node.id] = {
+                    "equatorial": float(node.ellipsoid_equatorial),
+                    "polar": float(node.ellipsoid_polar)}
                 continue
             if op is not None:
                 self._node_types[node.id] = type_key
@@ -1878,6 +1935,126 @@ class MainWindow(QMainWindow):
 
     def on_create_sphere(self) -> None:
         self._create_registered("sphere")
+
+    def _create_exact_cone(self) -> None:
+        """Create an exact cone primitive node (K1 m12, ADR-0048
+        D3 — the seat's second door): the recipe the golden era
+        was born on, ONE undo command, id-stable on the redo
+        (restore_cone_node — the ADR-0027 D2 law, the sphere's own
+        shape one family over). The default is the golden m10
+        corpus (r = 1.1, h = 2.3 — test_k1_m10_cone.cpp:99's own
+        pair): the TU pins THIS pair, the voice speaks it."""
+        import CAD_0
+        if not self._has_kernel:
+            return
+        self._push_exact_cone_command("Exact Cone", 1.1, 2.3)
+
+    def _push_exact_cone_command(self, name: str,
+                                 base_radius: float,
+                                 height: float) -> int:
+        """Push the undoable 'create exact cone' command (ONE
+        entry; the id-stable restore on the redo — the sphere's
+        own command shape, the primitive's own economy)."""
+        state = {"node_id": None}
+
+        def execute():
+            if state["node_id"] is None:
+                nid = self._scene.add_cone_node(
+                    "", float(base_radius), float(height))
+            else:
+                # Redo: the same node returns with its ORIGINAL id
+                # (id-stable, ADR-0027 D2 — references never rebind).
+                nid = self._scene.restore_cone_node(
+                    state["node_id"], "", float(base_radius),
+                    float(height))
+            state["node_id"] = nid
+            node = self._scene.get_node(nid)
+            label = node.name if node is not None else "Cone"
+            self._node_params[nid] = {"base_radius": float(base_radius),
+                                      "height": float(height)}
+            self._node_types[nid] = "feat_cone"
+            item = QTreeWidgetItem([label, "CON"])
+            item.setData(0, Qt.UserRole, nid)
+            self._feature_tree.addTopLevelItem(item)
+            # The new primitive is the selection (the panel shows
+            # the recipe's surface — the two editors ride the row).
+            self._feature_tree.setCurrentItem(item)
+            self._refresh_viewport()
+            self._status.showMessage(f"Created {label}", 3000)
+
+        def undo():
+            nid = state["node_id"]
+            if nid is not None and self._scene.remove_node(nid):
+                self._node_params.pop(nid, None)
+                self._node_types.pop(nid, None)
+                self._remove_tree_row(nid)
+                self._property_panel.clear()
+                self._refresh_viewport()
+
+        if self._command_stack:
+            self._command_stack.push(execute, undo, f"Create {name}")
+        else:
+            execute()
+        return state["node_id"]
+
+    def _create_exact_ellipsoid(self) -> None:
+        """Create an exact ellipsoid primitive node (K1 m12,
+        ADR-0048 D3 — the seat's third door, the register's FIRST
+        COMPLETE ROW voiced at last). The default is the golden
+        v0.7 guide case (a = 0.75, c = 0.5 — test_native.cpp:1729's
+        own pair): the TU pins THIS pair, the voice speaks it."""
+        import CAD_0
+        if not self._has_kernel:
+            return
+        self._push_exact_ellipsoid_command("Exact Ellipsoid",
+                                           0.75, 0.5)
+
+    def _push_exact_ellipsoid_command(self, name: str,
+                                      equatorial: float,
+                                      polar: float) -> int:
+        """Push the undoable 'create exact ellipsoid' command (ONE
+        entry; the id-stable restore on the redo — the sphere's
+        own shape two families over)."""
+        state = {"node_id": None}
+
+        def execute():
+            if state["node_id"] is None:
+                nid = self._scene.add_ellipsoid_node(
+                    "", float(equatorial), float(polar))
+            else:
+                # Redo: the same node returns with its ORIGINAL id
+                # (id-stable, ADR-0027 D2 — references never rebind).
+                nid = self._scene.restore_ellipsoid_node(
+                    state["node_id"], "", float(equatorial),
+                    float(polar))
+            state["node_id"] = nid
+            node = self._scene.get_node(nid)
+            label = node.name if node is not None else "Ellipsoid"
+            self._node_params[nid] = {
+                "equatorial": float(equatorial),
+                "polar": float(polar)}
+            self._node_types[nid] = "feat_ellipsoid"
+            item = QTreeWidgetItem([label, "ELP"])
+            item.setData(0, Qt.UserRole, nid)
+            self._feature_tree.addTopLevelItem(item)
+            self._feature_tree.setCurrentItem(item)
+            self._refresh_viewport()
+            self._status.showMessage(f"Created {label}", 3000)
+
+        def undo():
+            nid = state["node_id"]
+            if nid is not None and self._scene.remove_node(nid):
+                self._node_params.pop(nid, None)
+                self._node_types.pop(nid, None)
+                self._remove_tree_row(nid)
+                self._property_panel.clear()
+                self._refresh_viewport()
+
+        if self._command_stack:
+            self._command_stack.push(execute, undo, f"Create {name}")
+        else:
+            execute()
+        return state["node_id"]
 
     def on_create_box(self) -> None:
         self._create_registered("box")
@@ -2988,6 +3165,30 @@ class MainWindow(QMainWindow):
                 node.name, params,
                 self._sphere_readonly_fields(node))
             return
+        if node.kind == "cone":
+            # The exact cone primitive's own surface (K1 m12,
+            # ADR-0048 D3): the recipe's TWO numbers EDITABLE (the
+            # class-1 silent edit route, one field per act), the
+            # born names, the counts and the volume read-only (the
+            # report module's own answers, the register's cited
+            # V = πr²h/3 never recomputed here).
+            params = {"base_radius": float(node.cone_base_radius),
+                      "height": float(node.cone_height)}
+            self._property_panel.set_parameters_and_readonly(
+                node.name, params,
+                self._cone_readonly_fields(node))
+            return
+        if node.kind == "ellipsoid":
+            # The exact ellipsoid primitive's own surface (K1 m12,
+            # ADR-0048 D3): the semiaxes EDITABLE, the born names,
+            # the counts and the volume read-only (the register's
+            # cited V = 4/3·πa²c never recomputed here).
+            params = {"equatorial": float(node.ellipsoid_equatorial),
+                      "polar": float(node.ellipsoid_polar)}
+            self._property_panel.set_parameters_and_readonly(
+                node.name, params,
+                self._ellipsoid_readonly_fields(node))
+            return
         # Operation node (ADR-0027 D5): the placement offsets are the
         # editable params; the operand summary (names + ids) and any
         # dangling error are read-only context below them. The
@@ -3263,6 +3464,80 @@ class MainWindow(QMainWindow):
                     format(data["volume"], ".9g"), flag)
         return fields
 
+    def _exact_primitive_readonly_fields(self, node, kind_word: str,
+                                         body) -> dict:
+        """The exact primitives' shared read-only rows (K1 m12,
+        ADR-0048 D3 — the sphere's own discipline, factored once
+        for the three voices): the born names beside the geometry,
+        the counts and the volume from the report module. Every
+        value is a kernel answer — the names the queries' own
+        renders matched STRUCTURALLY (the shape_id's feature part
+        equals the node's id, never a name-string parse), the
+        numbers the report module's (the single consumer of the
+        mass API — the UI never recomputes a number). The rows
+        LOOK, they do not touch."""
+        fields = {"Kind": kind_word}
+        if body is None:
+            # The creation materializes before installing; the edit
+            # re-materializes before returning. Declared for the
+            # reader, never surfaced mute.
+            fields["Body"] = "n/d — no materialized body"
+            return fields
+        import CAD_0
+        brep_mod = getattr(CAD_0, "brep", None) or CAD_0._CAD_0.brep
+        born_named = []
+        for i in range(brep_mod.face_count(body)):
+            q = brep_mod.face_query(body, i)
+            if q["shape_id"]["feature"] == node.id:
+                name = q["name"] if q["name"] else "- (honestly unnamed)"
+                born_named.append("{} [{}]".format(name, q["family"]))
+        for i in range(brep_mod.edge_count(body)):
+            q = brep_mod.edge_query(body, i)
+            if q["shape_id"]["feature"] == node.id:
+                name = q["name"] if q["name"] else "- (honestly unnamed)"
+                if name not in born_named:
+                    born_named.append(name)
+        if born_named:
+            fields["Born names"] = ", ".join(born_named)
+        report_mod = getattr(CAD_0, "report", None)
+        if report_mod is not None:
+            data = report_mod.body_report_data(body)
+            fields["Counts (V/E/F/H)"] = "{}/{}/{}/{}".format(
+                data["V"], data["E"], data["F"], data["H"])
+            fields["χ (V−E+F−H)"] = str(data["chi"])
+            if data["mass_error"] is not None:
+                fields["Volume"] = "n/d — {}".format(data["mass_error"])
+            else:
+                flag = "exact" if data["all_exact"] else "approximated"
+                fields["Volume"] = "{} ({})".format(
+                    format(data["volume"], ".9g"), flag)
+        return fields
+
+    def _cone_readonly_fields(self, node) -> dict:
+        """The exact cone primitive's read-only rows (K1 m12,
+        ADR-0048 D3): the shared discipline on the cone's own body
+        — the born names 'con#<id>:cone'/'con#<id>:base'/'con#<id>:rim1'
+        /'con#<id>:rim2'/'con#<id>:seam' read structurally, the
+        counts 3/3/2, the volume the register's cited V = πr²h/3
+        (the report module's own answer, never recomputed here)."""
+        return self._exact_primitive_readonly_fields(
+            node,
+            "Cone (exact primitive — the format citizen since "
+            "v0.10, K1 m12 voiced)",
+            getattr(node, "cone_brep", None))
+
+    def _ellipsoid_readonly_fields(self, node) -> dict:
+        """The exact ellipsoid primitive's read-only rows (K1 m12,
+        ADR-0048 D3): the shared discipline on the ellipsoid's own
+        body — the born names 'elp#<id>:ellipsoid'/'elp#<id>:seam',
+        the counts 2/1/1, the volume the register's cited
+        V = 4/3·πa²c (the report module's own answer)."""
+        return self._exact_primitive_readonly_fields(
+            node,
+            "Ellipsoid (exact primitive — the format citizen since "
+            "v0.7, K1 m12 voiced)",
+            getattr(node, "ellipsoid_brep", None))
+
     def _sphere_readonly_fields(self, node) -> dict:
         """The exact sphere primitive's read-only panel rows (K1
         m11, ADR-0047 D3): the born names beside the geometry, the
@@ -3465,6 +3740,20 @@ class MainWindow(QMainWindow):
             # a UI-side rebuild of the body.
             self._push_sphere_radius_command(node_id, value)
             return
+        if node_type == "feat_cone" and name in ("base_radius",
+                                                 "height"):
+            # The exact cone's authored parameters (K1 m12,
+            # ADR-0048 D3 — the class-1 SILENT edit, the sphere's
+            # own road one family over): the SAME road the binding
+            # travels, ONE field per act, never a UI-side rebuild.
+            self._push_cone_recipe_command(node_id, name, value)
+            return
+        if node_type == "feat_ellipsoid" and name in ("equatorial",
+                                                     "polar"):
+            # The exact ellipsoid's authored parameters (K1 m12,
+            # ADR-0048 D3): the same road, ONE field per act.
+            self._push_ellipsoid_recipe_command(node_id, name, value)
+            return
 
         old_value = self._node_params[node_id].get(name, 0.0)
 
@@ -3662,6 +3951,160 @@ class MainWindow(QMainWindow):
                 f"Set radius = {radius}")
         else:
             apply(radius, True)
+
+    def _push_cone_recipe_command(self, node_id: int, name: str,
+                                 value: float) -> None:
+        """The cone recipe's silent edit as ONE undo command (K1
+        m12, ADR-0048 D3 — the _push_sphere_radius_command shape
+        one family over): the scene's set_cone_base_radius /
+        set_cone_height — the recipe's own field, the body
+        re-materialized by the same pass the loader walks
+        (attach_cone), the mesh marked dirty. The OTHER field
+        stays at its authored value (the recipe is the source of
+        truth, never a params-table echo). The counts never move
+        (3V/3E/2F, chi = 2); the volume is the closed form's own
+        value at the new pair. The value class is the door's own:
+        refused BEFORE the scene, the previous value stands, the
+        words in the status bar (the sphere command's own shape)."""
+        node = self._scene.get_node(node_id)
+        if node is None or node.kind != "cone":
+            return
+        if not (value > 0.0) or value != value:  # <= 0 or NaN
+            self._status.showMessage(
+                f"{name} must be finite and > 0, got {value} — "
+                "the previous value stands", 4000)
+            return
+        old_value = float(node.cone_base_radius) \
+            if name == "base_radius" else float(node.cone_height)
+
+        def apply(v: float, gesture: bool = False) -> None:
+            if name == "base_radius":
+                self._scene.set_cone_base_radius(node_id, float(v))
+            else:
+                self._scene.set_cone_height(node_id, float(v))
+            self._node_params[node_id][name] = float(v)
+            if gesture:
+                # PERF 4 — the recipe edit is the gesture: the
+                # async road (the parameter edit's own act).
+                self._refresh_viewport_edit()
+            else:
+                self._refresh_viewport()
+            self._mark_modified()
+            self._status.showMessage(
+                f"Set {name} = {v} — the cone re-materialized "
+                "(the recipe's own field, ONE mutation)", 3000)
+            # The panel rows re-route from the recipe on the NEXT
+            # loop pass (the deferred-refresh pattern, the
+            # sphere's own).
+            if self._selected_node_id == node_id:
+                node_now = self._scene.get_node(node_id)
+                if node_now is not None and \
+                        self._property_panel.current_label() == node_now.name:
+                    self._property_panel.update_values(
+                        {"base_radius": float(node_now.cone_base_radius),
+                         "height": float(node_now.cone_height)})
+                    QTimer.singleShot(
+                        0, self._deferred_cone_panel_refresh)
+
+        if self._command_stack:
+            self._command_stack.push(
+                lambda: apply(value, True),
+                lambda: apply(old_value),
+                f"Set {name} = {value}")
+        else:
+            apply(value, True)
+
+    def _deferred_cone_panel_refresh(self) -> None:
+        """Re-route the cone's panel rows after the edit's own
+        editor handler returned (the sphere's deferred pattern):
+        the committing editor stays alive, the read-only rows
+        rebuilt around it."""
+        nid = self._selected_node_id
+        if nid is None:
+            return
+        node = self._scene.get_node(nid) if self._scene else None
+        if node is None or node.kind != "cone":
+            return
+        if self._property_panel.current_label() != node.name:
+            return
+        self._property_panel.set_parameters_and_readonly(
+            node.name,
+            {"base_radius": float(node.cone_base_radius),
+             "height": float(node.cone_height)},
+            self._cone_readonly_fields(node))
+
+    def _push_ellipsoid_recipe_command(self, node_id: int, name: str,
+                                       value: float) -> None:
+        """The ellipsoid recipe's silent edit as ONE undo command
+        (K1 m12, ADR-0048 D3 — the same shape two families over):
+        set_ellipsoid_equatorial_radius / set_ellipsoid_polar_
+        semiaxis, the recipe's own field, the body re-materialized
+        (attach_ellipsoid), the mesh marked dirty, the OTHER
+        semiaxis at its authored value. The counts never move
+        (2V/1E/1F, chi = 2); the volume the closed form's own value
+        at the new pair (the register's cited V = 4/3·πa²c)."""
+        node = self._scene.get_node(node_id)
+        if node is None or node.kind != "ellipsoid":
+            return
+        if not (value > 0.0) or value != value:  # <= 0 or NaN
+            self._status.showMessage(
+                f"{name} must be finite and > 0, got {value} — "
+                "the previous value stands", 4000)
+            return
+        old_value = float(node.ellipsoid_equatorial) \
+            if name == "equatorial" else float(node.ellipsoid_polar)
+
+        def apply(v: float, gesture: bool = False) -> None:
+            if name == "equatorial":
+                self._scene.set_ellipsoid_equatorial_radius(
+                    node_id, float(v))
+            else:
+                self._scene.set_ellipsoid_polar_semiaxis(
+                    node_id, float(v))
+            self._node_params[node_id][name] = float(v)
+            if gesture:
+                self._refresh_viewport_edit()
+            else:
+                self._refresh_viewport()
+            self._mark_modified()
+            self._status.showMessage(
+                f"Set {name} = {v} — the ellipsoid re-materialized "
+                "(the recipe's own field, ONE mutation)", 3000)
+            if self._selected_node_id == node_id:
+                node_now = self._scene.get_node(node_id)
+                if node_now is not None and \
+                        self._property_panel.current_label() == node_now.name:
+                    self._property_panel.update_values(
+                        {"equatorial":
+                         float(node_now.ellipsoid_equatorial),
+                         "polar": float(node_now.ellipsoid_polar)})
+                    QTimer.singleShot(
+                        0, self._deferred_ellipsoid_panel_refresh)
+
+        if self._command_stack:
+            self._command_stack.push(
+                lambda: apply(value, True),
+                lambda: apply(old_value),
+                f"Set {name} = {value}")
+        else:
+            apply(value, True)
+
+    def _deferred_ellipsoid_panel_refresh(self) -> None:
+        """Re-route the ellipsoid's panel rows after the edit's own
+        editor handler returned (the same deferred pattern)."""
+        nid = self._selected_node_id
+        if nid is None:
+            return
+        node = self._scene.get_node(nid) if self._scene else None
+        if node is None or node.kind != "ellipsoid":
+            return
+        if self._property_panel.current_label() != node.name:
+            return
+        self._property_panel.set_parameters_and_readonly(
+            node.name,
+            {"equatorial": float(node.ellipsoid_equatorial),
+             "polar": float(node.ellipsoid_polar)},
+            self._ellipsoid_readonly_fields(node))
 
     def _deferred_sphere_panel_refresh(self) -> None:
         """Re-route the sphere's panel rows after the edit's own

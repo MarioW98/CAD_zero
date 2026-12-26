@@ -3632,6 +3632,164 @@ public:
         return nodes_.back().id;
     }
 
+    // Id-stable re-creation of an exact CONE node (K1 m12,
+    // ADR-0048 D1 — the command redo and the delete-undo's other
+    // half, the restore_sphere_node contract one family over: the
+    // LIFO discipline, ADR-0027 D2, holds for every exact kind
+    // the UI door opens; the cone's voice the seat's own second
+    // consumer). The value class validated LOUDLY before anything
+    // is touched; the id-in-use refusal verbatim; the body
+    // materialized FIRST, the node installed after.
+    std::uint32_t restore_cone_node(std::uint32_t id,
+                                    const std::string& name,
+                                    brep::ConeRecipe recipe) {
+        if (!(recipe.base_radius > 0.0) ||
+            !std::isfinite(recipe.base_radius) ||
+            !(recipe.height > 0.0) || !std::isfinite(recipe.height))
+            throw std::invalid_argument(
+                "Scene::restore_cone_node: the recipe's base_radius "
+                "and height must be finite and > 0 (the typed value "
+                "class).");
+        if (get_node(id) != nullptr)
+            throw std::runtime_error(
+                "Scene::restore_cone_node: id " +
+                std::to_string(id) +
+                " is already in use - restore-style insertion never "
+                "rebinds (ADR-0027 D2)");
+        SceneNode node;
+        node.id = id;
+        node.kind = NodeKind::Cone;
+        node.cone = std::move(recipe);
+        attach_cone(node);
+        node.name = name.empty()
+                        ? ("Cone_" + std::to_string(node.id))
+                        : name;
+        nodes_.push_back(std::move(node));
+        if (next_id_ <= id) next_id_ = id + 1;
+        notify(SceneChange::NodeAdded, id);
+        return id;
+    }
+
+    // THE RECIPE EDITS (K1 m12, ADR-0048 D1 — the class-1 SILENT
+    // edit, the set_sphere_radius pattern one family over): ONE
+    // scene mutation, the recipe's own field, the body
+    // re-materialized by the same pass the loader walks
+    // (attach_cone), the mesh marked dirty. No reference, no
+    // discovery, no refusal state: the value class is the only
+    // gate (refused LOUDLY, the previous body kept). Each setter
+    // touches ONE field and leaves the other at its authored
+    // value (the recipe is the source of truth). The counts never
+    // move (3V/3E/2F, chi = 2 — the topology is the recipe's own
+    // constant).
+    double set_cone_base_radius(std::uint32_t id, double base_radius) {
+        SceneNode* n = get_node_mut(id);
+        if (n == nullptr || !n->cone.has_value())
+            throw std::invalid_argument(
+                "Scene::set_cone_base_radius: node " +
+                std::to_string(id) +
+                " is not an exact cone primitive");
+        if (!(base_radius > 0.0) || !std::isfinite(base_radius))
+            throw std::invalid_argument(
+                "Scene::set_cone_base_radius: the base_radius must "
+                "be finite and > 0");
+        n->cone->base_radius = base_radius;
+        attach_cone(*n);
+        mark_dirty(id);
+        return base_radius;
+    }
+
+    double set_cone_height(std::uint32_t id, double height) {
+        SceneNode* n = get_node_mut(id);
+        if (n == nullptr || !n->cone.has_value())
+            throw std::invalid_argument(
+                "Scene::set_cone_height: node " +
+                std::to_string(id) +
+                " is not an exact cone primitive");
+        if (!(height > 0.0) || !std::isfinite(height))
+            throw std::invalid_argument(
+                "Scene::set_cone_height: the height must be finite "
+                "and > 0");
+        n->cone->height = height;
+        attach_cone(*n);
+        mark_dirty(id);
+        return height;
+    }
+
+    // Id-stable re-creation of an exact ELLIPSOID node (K1 m12,
+    // ADR-0048 D1 — the restore_sphere_node contract two families
+    // over; the ellipsoid rode the file since v0.7, its UI voice
+    // the seat's own third door). The same discipline: the value
+    // class LOUD, the id-in-use refusal verbatim, the body FIRST.
+    std::uint32_t restore_ellipsoid_node(std::uint32_t id,
+                                         const std::string& name,
+                                         brep::EllipsoidRecipe recipe) {
+        if (!(recipe.equatorial_radius > 0.0) ||
+            !std::isfinite(recipe.equatorial_radius) ||
+            !(recipe.polar_semiaxis > 0.0) ||
+            !std::isfinite(recipe.polar_semiaxis))
+            throw std::invalid_argument(
+                "Scene::restore_ellipsoid_node: the recipe's semiaxes "
+                "must be finite and > 0 (the typed value class).");
+        if (get_node(id) != nullptr)
+            throw std::runtime_error(
+                "Scene::restore_ellipsoid_node: id " +
+                std::to_string(id) +
+                " is already in use - restore-style insertion never "
+                "rebinds (ADR-0027 D2)");
+        SceneNode node;
+        node.id = id;
+        node.kind = NodeKind::Ellipsoid;
+        node.ellipsoid = std::move(recipe);
+        attach_ellipsoid(node);
+        node.name = name.empty()
+                        ? ("Ellipsoid_" + std::to_string(node.id))
+                        : name;
+        nodes_.push_back(std::move(node));
+        if (next_id_ <= id) next_id_ = id + 1;
+        notify(SceneChange::NodeAdded, id);
+        return id;
+    }
+
+    // THE RECIPE EDITS (K1 m12, ADR-0048 D1 — the class-1 SILENT
+    // edit, the set_cone_* pattern's own): ONE scene mutation per
+    // field, the body re-materialized (attach_ellipsoid), the mesh
+    // marked dirty, the counts never move (2V/1E/1F, chi = 2).
+    double set_ellipsoid_equatorial_radius(std::uint32_t id,
+                                           double equatorial) {
+        SceneNode* n = get_node_mut(id);
+        if (n == nullptr || !n->ellipsoid.has_value())
+            throw std::invalid_argument(
+                "Scene::set_ellipsoid_equatorial_radius: node " +
+                std::to_string(id) +
+                " is not an exact ellipsoid primitive");
+        if (!(equatorial > 0.0) || !std::isfinite(equatorial))
+            throw std::invalid_argument(
+                "Scene::set_ellipsoid_equatorial_radius: the "
+                "equatorial semiaxis must be finite and > 0");
+        n->ellipsoid->equatorial_radius = equatorial;
+        attach_ellipsoid(*n);
+        mark_dirty(id);
+        return equatorial;
+    }
+
+    double set_ellipsoid_polar_semiaxis(std::uint32_t id,
+                                        double polar) {
+        SceneNode* n = get_node_mut(id);
+        if (n == nullptr || !n->ellipsoid.has_value())
+            throw std::invalid_argument(
+                "Scene::set_ellipsoid_polar_semiaxis: node " +
+                std::to_string(id) +
+                " is not an exact ellipsoid primitive");
+        if (!(polar > 0.0) || !std::isfinite(polar))
+            throw std::invalid_argument(
+                "Scene::set_ellipsoid_polar_semiaxis: the polar "
+                "semiaxis must be finite and > 0");
+        n->ellipsoid->polar_semiaxis = polar;
+        attach_ellipsoid(*n);
+        mark_dirty(id);
+        return polar;
+    }
+
     // The exact sphere primitive's own creation (K1 m11, ADR-0047
     // D1/D3 — the FIRST FORMAT-BEARING CONSUMER's node): the
     // add_cone_node form one family over — the value class

@@ -234,6 +234,56 @@ void bind_scene(nb::module_& m) {
             "0.0 for non-sphere nodes (the registry's 'sphere' SDF\n"
             "tag lives in builder+params, never here — the two\n"
             "vocabularies never meet, ADR-0047 D1).")
+        .def_prop_ro("cone_base_radius",
+            [](const scene::SceneNode& n) {
+                return n.cone ? n.cone->base_radius : 0.0;
+            },
+            "The exact cone primitive's recipe base radius (K1 m12,\n"
+            "ADR-0048 D2 — the authored parameter, with the height\n"
+            "the recipe's two named fields). 0.0 for non-cone nodes.")
+        .def_prop_ro("cone_height",
+            [](const scene::SceneNode& n) {
+                return n.cone ? n.cone->height : 0.0;
+            },
+            "The exact cone primitive's recipe height (K1 m12,\n"
+            "ADR-0048 D2). 0.0 for non-cone nodes.")
+        .def_prop_ro("ellipsoid_equatorial",
+            [](const scene::SceneNode& n) {
+                return n.ellipsoid ? n.ellipsoid->equatorial_radius
+                                   : 0.0;
+            },
+            "The exact ellipsoid primitive's equatorial semiaxis (K1\n"
+            "m12, ADR-0048 D2 — with the polar the recipe's two\n"
+            "named fields, ADR-0042 D6). 0.0 for non-ellipsoid nodes.")
+        .def_prop_ro("ellipsoid_polar",
+            [](const scene::SceneNode& n) {
+                return n.ellipsoid ? n.ellipsoid->polar_semiaxis
+                                   : 0.0;
+            },
+            "The exact ellipsoid primitive's polar semiaxis (K1 m12,\n"
+            "ADR-0048 D2). 0.0 for non-ellipsoid nodes.")
+        .def_prop_ro("cone_brep",
+            [](const scene::SceneNode& n) -> const brep::BRepBody* {
+                return n.cone_body.get();
+            },
+            nb::rv_policy::reference_internal,
+            "The exact cone primitive's materialized body (K1 m10\n"
+            "born, K1 m12 exposed — the panel's own door): an opaque\n"
+            "CAD_0.bridge.BRepBody or None; inspect via\n"
+            "CAD_0.brep.face_query. Re-materialized from the recipe\n"
+            "at creation, at the load's pass 2 and at the silent\n"
+            "recipe edits (attach_cone — ONE definition).")
+        .def_prop_ro("ellipsoid_brep",
+            [](const scene::SceneNode& n) -> const brep::BRepBody* {
+                return n.ellipsoid_body.get();
+            },
+            nb::rv_policy::reference_internal,
+            "The exact ellipsoid primitive's materialized body (K1 m3\n"
+            "born, K1 m12 exposed): an opaque CAD_0.bridge.BRepBody\n"
+            "or None; inspect via CAD_0.brep.face_query.\n"
+            "Re-materialized from the recipe at creation, at the\n"
+            "load's pass 2 and at the silent recipe edits\n"
+            "(attach_ellipsoid — ONE definition).")
         .def_prop_ro("fillet_radius",
             [](const scene::SceneNode& n) {
                 return n.fillet ? n.fillet->radius : 0.0;
@@ -1509,6 +1559,119 @@ void bind_scene(nb::module_& m) {
              "redo of create/delete). Builder tag + params are "
              "re-attached by the caller. Raises RuntimeError if the id "
              "is in use.")
+        // ---- The exact cone primitive's scene surface (K1 m12,
+        // ADR-0048 D1/D2/D3 — the seat's second door: the create
+        // voice the binding never carried, the id-stable restore,
+        // the two silent recipe edits. ONE registration per name
+        // (the m11 correttiva's own law, paid at its cost).)
+        .def("add_cone_node",
+             [](scene::Scene& s, const std::string& name,
+                double base_radius, double height) {
+                 brep::ConeRecipe r;
+                 r.base_radius = base_radius;
+                 r.height = height;
+                 return s.add_cone_node(name, std::move(r));
+             },
+             nb::arg("name"), nb::arg("base_radius"),
+             nb::arg("height"),
+             "Create an exact cone primitive node (K1 m10 born, K1 "
+             "m12 voiced — ADR-0048): the wall patch plus the base "
+             "disc, 3V/3E/2F, chi=2, the names 'con#<id>:cone', "
+             "'con#<id>:base', 'con#<id>:rim1', 'con#<id>:rim2', "
+             "'con#<id>:seam'. NO builder tag (the kind is the "
+             "vocabulary, ADR-0046 D1). Returns the new node id; "
+             "raises ValueError for the value class (finite and > 0, "
+             "the ADR-0029 family).")
+        .def("restore_cone_node",
+             [](scene::Scene& s, std::uint32_t node_id,
+                const std::string& name, double base_radius,
+                double height) {
+                 brep::ConeRecipe r;
+                 r.base_radius = base_radius;
+                 r.height = height;
+                 return s.restore_cone_node(node_id, name,
+                                            std::move(r));
+             },
+             nb::arg("node_id"), nb::arg("name"),
+             nb::arg("base_radius"), nb::arg("height"),
+             "Re-create an exact cone primitive node with a PINNED "
+             "id (command redo of create/delete — the "
+             "restore_sphere_node contract one family over, "
+             "ADR-0027 D2). Raises ValueError for the value class, "
+             "RuntimeError if the id is in use.")
+        .def("set_cone_base_radius",
+             [](scene::Scene& s, std::uint32_t node_id,
+                double base_radius) {
+                 return s.set_cone_base_radius(node_id, base_radius);
+             },
+             nb::arg("node_id"), nb::arg("base_radius"),
+             "The class-1 SILENT base-radius edit (K1 m12, ADR-0048 "
+             "D1 — the set_sphere_radius pattern one family over): "
+             "ONE scene mutation, the recipe's own field, the body "
+             "re-materialized from the recipe, the mesh marked "
+             "dirty, the height at its authored value. Returns the "
+             "new base radius; raises ValueError for the value "
+             "class (finite and > 0) or if the node is not an exact "
+             "cone.")
+        .def("set_cone_height",
+             [](scene::Scene& s, std::uint32_t node_id,
+                double height) {
+                 return s.set_cone_height(node_id, height);
+             },
+             nb::arg("node_id"), nb::arg("height"),
+             "The class-1 SILENT height edit (K1 m12, ADR-0048 D1): "
+             "the same road on the recipe's other field. Returns "
+             "the new height; raises ValueError for the value class "
+             "(finite and > 0) or if the node is not an exact cone.")
+        // ---- The exact ellipsoid primitive's scene surface, the
+        // silent edits half (K1 m12, ADR-0048 — the create half is
+        // K1 m3's own above; the restore and the two edits are the
+        // seat's third door. ONE registration per name.)
+        .def("restore_ellipsoid_node",
+             [](scene::Scene& s, std::uint32_t node_id,
+                const std::string& name, double equatorial,
+                double polar) {
+                 brep::EllipsoidRecipe r;
+                 r.equatorial_radius = equatorial;
+                 r.polar_semiaxis = polar;
+                 return s.restore_ellipsoid_node(node_id, name,
+                                                 std::move(r));
+             },
+             nb::arg("node_id"), nb::arg("name"),
+             nb::arg("equatorial"), nb::arg("polar"),
+             "Re-create an exact ellipsoid primitive node with a "
+             "PINNED id (command redo of create/delete — the "
+             "restore_sphere_node contract two families over, "
+             "ADR-0027 D2; the ellipsoid rode the file since v0.7). "
+             "Raises ValueError for the semiaxis class, "
+             "RuntimeError if the id is in use.")
+        .def("set_ellipsoid_equatorial_radius",
+             [](scene::Scene& s, std::uint32_t node_id,
+                double equatorial) {
+                 return s.set_ellipsoid_equatorial_radius(node_id,
+                                                           equatorial);
+             },
+             nb::arg("node_id"), nb::arg("equatorial"),
+             "The class-1 SILENT equatorial edit (K1 m12, "
+             "ADR-0048 D1 — the set_sphere_radius pattern): ONE "
+             "scene mutation, the recipe's own field, the body "
+             "re-materialized, the mesh marked dirty, the polar at "
+             "its authored value. Returns the new equatorial "
+             "semiaxis; raises ValueError for the semiaxis class "
+             "(finite and > 0) or if the node is not an exact "
+             "ellipsoid.")
+        .def("set_ellipsoid_polar_semiaxis",
+             [](scene::Scene& s, std::uint32_t node_id,
+                double polar) {
+                 return s.set_ellipsoid_polar_semiaxis(node_id,
+                                                       polar);
+             },
+             nb::arg("node_id"), nb::arg("polar"),
+             "The class-1 SILENT polar edit (K1 m12, ADR-0048 D1): "
+             "the same road on the recipe's other field. Returns "
+             "the new polar semiaxis; raises ValueError for the "
+             "semiaxis class (finite and > 0) or if the node is "
+             "not an exact ellipsoid.")
         // ---- The exact sphere primitive's scene surface (K1 m11,
         // ADR-0047 D1/D3/D4 — the FIRST FORMAT-BEARING CONSUMER's
         // own doors: the create, the id-stable restore, the silent

@@ -128,7 +128,13 @@ IDLE_FINE_DELAY_MS = 200
 # gesture: the async road is the edit's own act; a kind missing
 # here keeps its STALE mesh in the viewport after the edit — the
 # click-test's own class of defect, cured before the hands).
-_DERIVABLE_KINDS = ("sdf", "fillet", "ellipsoid", "sphere")
+# The kinds the async worker can derive (PERF 4's ladder): the SDF
+# field (marching cubes) and the exact bodies' tessellation road.
+# "sphere" joined at K1 m11, "cone" at K1 m12 (ADR-0048 D4 — the
+# correttiva's own lesson: a kind missing here keeps its STALE mesh
+# in the viewport after the edit, the click-test's own class of
+# defect; the ellipsoid rode from its m3 landing).
+_DERIVABLE_KINDS = ("sdf", "fillet", "ellipsoid", "sphere", "cone")
 
 
 def level_resolution(level: str, fine_resolution: int) -> int:
