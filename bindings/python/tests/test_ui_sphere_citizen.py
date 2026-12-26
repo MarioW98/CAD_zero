@@ -320,6 +320,20 @@ def test_the_radius_edit_class1_silent(workbench_app):
         "a refused edit pushes NOTHING"
     assert _sphere_node(win).sphere_radius == pytest.approx(0.9)
 
+    # THE ASYNC ROAD CARRIES THE CITIZEN (the click-test's own
+    # class, cured at the source): the radius edit is a gesture —
+    # PERF 4's refresh_edit_gesture walks the display pipeline, and
+    # the pipeline's _DERIVABLE_KINDS must include the sphere kind
+    # (a kind missing there keeps the STALE mesh in the viewport
+    # after the edit, the m11 bite's own defect caught in review).
+    from CAD_0.ui.display_pipeline import _DERIVABLE_KINDS
+    assert "sphere" in _DERIVABLE_KINDS, (
+        "the exact sphere must ride the async derivation ladder — "
+        "a missing kind renders the edit's mesh stale (K1 m11 "
+        "corrective)")
+    node = _sphere_node(win)
+    assert node.mesh_dirty, "the silent edit marks the mesh dirty"
+
 
 # --- 5. THE FILE ---------------------------------------------------------
 

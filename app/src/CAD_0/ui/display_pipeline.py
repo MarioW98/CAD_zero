@@ -122,7 +122,13 @@ IDLE_FINE_DELAY_MS = 200
 # The kinds that carry a derivation (the honest dispatch, ADR-0002 —
 # an imported mesh IS the geometry, a sketch is 2D data: the pipeline
 # never schedules them, and the C++ derive refuses them loudly).
-_DERIVABLE_KINDS = ("sdf", "fillet", "ellipsoid")
+# The kinds the async worker can derive (PERF 4's ladder): the SDF
+# field (marching cubes) and the exact bodies' tessellation road.
+# "sphere" joined at K1 m11 (ADR-0047 D3 — the radius edit is a
+# gesture: the async road is the edit's own act; a kind missing
+# here keeps its STALE mesh in the viewport after the edit — the
+# click-test's own class of defect, cured before the hands).
+_DERIVABLE_KINDS = ("sdf", "fillet", "ellipsoid", "sphere")
 
 
 def level_resolution(level: str, fine_resolution: int) -> int:
