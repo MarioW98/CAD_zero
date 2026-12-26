@@ -221,6 +221,29 @@ const bool kMigrator0910Registered [[maybe_unused]] = [] {
     return true;
 }();
 
+// The 0.10.0 -> 0.11.0 migrator (K1 m11, ADR-0047 D2): a deliberate
+// CONTENT no-op — THE FIFTH CAPABILITY BUMP, the last census dash's
+// own rite. v0.10 documents carry no exact-sphere nodes (the
+// v0.10 writer never emitted one: the exact sphere rode the file
+// only as DERIVED state of fillet/chamfer flanks, never as a node
+// — the recipe question the register named and this consumer
+// pays), so there is nothing to rewrite: an exact-sphere node in a
+// file that still declares 0.10 is an anachronism the READER
+// rejects at the payload (the version check there). The entry
+// exists so the chain 0.1.0 → … → 0.11.0 is explicit, registered,
+// and exercised by the frozen goldens on every CI run — the
+// v0_10 golden now WALKS the tenth step, pinned by test.
+const bool kMigrator1011Registered [[maybe_unused]] = [] {
+    register_migrator(NativeVersion{0, 10, 0}, NativeVersion{0, 11, 0},
+                      [](json::JsonValue&) {
+                          // no-op by design — see ADR-0047 D2 (the
+                          // fifth capability bump: the exact
+                          // sphere's era begins at 0.11, every
+                          // v0.10 byte travels whole).
+                      });
+    return true;
+}();
+
 std::string version_to_string(const NativeVersion& v) {
     return std::to_string(v.major) + "." + std::to_string(v.minor) + "." +
            std::to_string(v.patch);
@@ -1371,6 +1394,28 @@ std::string serialize_document(const scene::Scene& s, const NativeCamera& cam,
                     .set("height",
                          JsonValue(static_cast<double>(
                              node.cone->height))));
+        } else if (node.kind == scene::NodeKind::Sphere) {
+            // v0.11.0 (K1 m11, ADR-0047 D1/D2): the exact sphere
+            // PRIMITIVE — the FIRST FORMAT-BEARING CONSUMER's own
+            // payload, the census's LAST dash paid (the cone's own
+            // form one family over). The named field (radius — the
+            // recipe's ONE, the family's own economy), never a raw
+            // struct image (the m4 padding lesson), never an
+            // address; the materialized exact body DERIVED state,
+            // never serialized (the recipe the truth, the loader's
+            // pass 2 the rebuild — attach_sphere). NO BUILDER TAG
+            // (ADR-0047 D1's own discipline: the registry's
+            // "sphere" stays the SDF world's; this node's payload
+            // is the recipe ALONE, the mix refused at the read).
+            // The kind is guaranteed to carry the payload
+            // (add_sphere_node's own invariant).
+            n.emplace_back("kind", JsonValue("sphere"));
+            n.emplace_back(
+                "sphere",
+                JsonValue(JsonObject{})
+                    .set("radius",
+                         JsonValue(static_cast<double>(
+                             node.sphere->radius))));
         } else if (node.kind == scene::NodeKind::FilletMulti) {
             // v0.8.0 (G5 m5, ADR-0043 D6.5): the fillet
             // CONTEMPORANEA — the multi-edge recipe, the EDGE→RADIUS
@@ -1846,6 +1891,31 @@ ParsedDocument parse_document(std::string_view text,
                         + version_to_string(file_version) +
                         " — cone nodes are the v0.10.0 payload (K1 "
                         "m10, ADR-0046 D6) and no " +
+                        version_to_string(file_version) +
+                        " writer ever emitted one: the file is not what "
+                        "its version claims");
+            } else if (kind == "sphere") {
+                node.kind = scene::NodeKind::Sphere;
+                // The v0.11.0 payload (K1 m11, ADR-0047 D2): the
+                // exact sphere PRIMITIVE's recipe — the census's
+                // LAST dash. THE TAG COLLISION (ADR-0047 D1), named
+                // at the gate: the kind string "sphere" is ALSO the
+                // builder registry's SDF tag, but THIS gate reads
+                // the KIND field alone (an SDF node's kind is
+                // "sdf" — the two vocabularies never collide here,
+                // and the leftover doors below refuse the mix).
+                // The same anachronism discipline: a file whose
+                // ORIGINAL version predates 0.11.0 cannot carry an
+                // exact-sphere node — no earlier writer ever
+                // emitted one: the file is not what its version
+                // claims.
+                if (file_version.major == 0 && file_version.minor < 11)
+                    throw std::runtime_error(
+                        "native format: node " + std::to_string(node.id) +
+                        " is an \"sphere\" node but the file declares "
+                        + version_to_string(file_version) +
+                        " — exact sphere nodes are the v0.11.0 payload "
+                        "(K1 m11, ADR-0047 D2) and no " +
                         version_to_string(file_version) +
                         " writer ever emitted one: the file is not what "
                         "its version claims");
@@ -2429,6 +2499,51 @@ ParsedDocument parse_document(std::string_view text,
             node.cone = std::move(recipe);
             doc.nodes.push_back(std::move(node));
             continue;
+        } else if (node.kind == scene::NodeKind::Sphere) {
+            // v0.11.0 (K1 m11, ADR-0047 D1/D2): the exact sphere
+            // payload — the FIRST FORMAT-BEARING CONSUMER's recipe,
+            // the last census dash paid as the cone paid its. The
+            // NAMED FIELD (radius), the VALUE class the loader's
+            // (finite and > 0, the ADR-0029 family): corruption of
+            // this class is a loud load error, never a default,
+            // never a best-effort guess. NO builder, no params, no
+            // body, no operation, no mesh — the representations
+            // never mix (the registry's "sphere" SDF tag lives in
+            // the BUILDER field of SDF nodes, a vocabulary this
+            // branch never reads). The body is DERIVED state: the
+            // pass-2 tail re-materializes it from the recipe
+            // (attach_sphere), deterministically.
+            for (const char* leftover :
+                 {"builder", "params", "body", "operation", "mesh"})
+                if (node_v.find(leftover))
+                    throw std::runtime_error(
+                        "native format: node " +
+                        std::to_string(node.id) +
+                        " is an \"sphere\" node but carries a field \"" +
+                        std::string(leftover) + "\" — the exact sphere "
+                        "is a primitive recipe; the representations "
+                        "never mix (ADR-0047 D1).");
+            const JsonValue& sp = node_v.at("sphere");
+            if (!sp.is_object())
+                type_error("object for node \"sphere\"", sp);
+            brep::SphereRecipe recipe{};
+            if (const JsonValue* rr = sp.find("radius")) {
+                if (!rr->is_number())
+                    type_error("number for sphere radius", *rr);
+                recipe.radius = rr->as_number();
+            }
+            if (!(recipe.radius > 0.0) ||
+                !std::isfinite(recipe.radius))
+                throw std::runtime_error(
+                    "native format: node " + std::to_string(node.id) +
+                    " sphere recipe: the radius must be "
+                    "finite and > 0 (radius=" +
+                    std::to_string(recipe.radius) +
+                    ") — the surface degenerates (the ADR-0029 "
+                    "family, the typed value class).");
+            node.sphere = std::move(recipe);
+            doc.nodes.push_back(std::move(node));
+            continue;
         } else if (node.kind == scene::NodeKind::Ellipsoid) {
             // v0.7.0 (K1 m3, ADR-0042 D6): the ellipsoid payload — the
             // exact-side PRIMITIVE's recipe, the sphere's debt paid as
@@ -2641,7 +2756,8 @@ ParsedDocument parse_document(std::string_view text,
         bool has_ops = false;
         for (const auto& n : doc.nodes)
             if (n.operation || n.fillet || n.fillet_multi ||
-                n.ellipsoid || n.chamfer || n.chamfer_multi) {
+                n.ellipsoid || n.chamfer || n.chamfer_multi ||
+                n.cone || n.sphere) {
                 has_ops = true;
                 break;
             }

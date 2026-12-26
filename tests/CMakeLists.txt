@@ -91,6 +91,7 @@ set(CAD_0_TEST_SOURCES
     unit/bridge/test_h2_u4_m2_bvh.cpp
     unit/property/test_k1_m9_oracle.cpp
     unit/brep/test_k1_m10_cone.cpp
+    unit/brep/test_k1_m11_sphere.cpp
     main.cpp
 )
 

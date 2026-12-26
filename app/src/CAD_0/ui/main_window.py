@@ -283,6 +283,19 @@ class MainWindow(QMainWindow):
             sketch_action = QAction("Create Ske&tch", self)
             sketch_action.triggered.connect(self.on_create_sketch)
             create_menu.addAction(sketch_action)
+            # The exact sphere is a node KIND too (K1 m11, ADR-0047
+            # D1/D3 — the FIRST FORMAT-BEARING CONSUMER's own voice,
+            # the census's last dash paid at the door it was named
+            # for): NOT a builder-registry voice — the registry's
+            # "sphere" stays the SDF world's own (the collision
+            # solved WITH A NAME, never a mute redefinition; the two
+            # "Sphere" entries one loop apart, each true to its own
+            # world). The sketch's own precedent: a KIND voice.
+            exact_sphere_action = QAction(
+                "Create Exact S&phere", self)
+            exact_sphere_action.triggered.connect(
+                self._create_exact_sphere)
+            create_menu.addAction(exact_sphere_action)
 
         # ----- Feature menu -----
         # The feature-creation commands: Extrude consumes a sketch and
@@ -1053,6 +1066,16 @@ class MainWindow(QMainWindow):
                 type_label = "CHE×" + (
                     "!" if node.chamfer_refusal else "")
                 type_key = "feat_chamfer_multi"
+            elif node.kind == "sphere" and node.sphere_radius > 0.0:
+                # The exact sphere primitive's own row (K1 m11,
+                # ADR-0047): the naming plane's three-letter token
+                # `sph` (kSphereNaming's FeatureKind), the tree's
+                # dispatch vocabulary beside FIL/CHE/CSG/FEAT. NOTE
+                # (ADR-0047 D1): an SDF builder "sphere" node's kind
+                # is "sdf" — this row is the EXACT world's own, the
+                # two never collide in the tree.
+                type_label = "SPH"
+                type_key = "feat_sphere"
             else:
                 type_label = "Mesh" if node.kind == "mesh" else "SDF"
                 type_key = None
@@ -1099,6 +1122,16 @@ class MainWindow(QMainWindow):
                 self._node_types[node.id] = "feat_chamfer_multi"
                 self._node_params[node.id] = {
                     "setback": float(node.chamfer_multi_setback)}
+                continue
+            if node.kind == "sphere" and node.sphere_radius > 0.0:
+                # The exact sphere's own fields (K1 m11, ADR-0047):
+                # the recipe's ONE number the panel edits (the
+                # silent-edit contract — set_sphere_radius), the file
+                # the citizen (a loaded sphere edits exactly like a
+                # born one — the round-trip's own proof).
+                self._node_types[node.id] = "feat_sphere"
+                self._node_params[node.id] = {
+                    "radius": float(node.sphere_radius)}
                 continue
             if op is not None:
                 self._node_types[node.id] = type_key
@@ -1779,6 +1812,69 @@ class MainWindow(QMainWindow):
             self._command_stack.push(execute, undo, f"Create {name}")
         else:
             execute()
+
+    def _create_exact_sphere(self) -> None:
+        """Create an exact sphere primitive node (K1 m11, ADR-0047
+        D3 — the FIRST FORMAT-BEARING CONSUMER's own act): the recipe
+        the census's last dash demanded, born with its file seat (the
+        node kind, the radius named field) in the same gesture. ONE
+        undo command, id-stable on the redo (restore_sphere_node —
+        the ADR-0027 D2 law). The refusal (a non-finite or non-
+        positive radius from the default table — impossible today,
+        but the door stays honest) raises THROUGH the command:
+        nothing pushed, nothing written."""
+        import CAD_0
+        if not self._has_kernel:
+            return
+        # The default radius: the registry's own SDF sphere says 1.0
+        # (the one number both worlds share, read from the registry
+        # and declared here — the exact world's own default is the
+        # same 1.0, the unit sphere the golden era was born on).
+        self._push_exact_sphere_command("Exact Sphere", 1.4)
+
+    def _push_exact_sphere_command(self, name: str,
+                                   radius: float) -> int:
+        """Push the undoable 'create exact sphere' command (ONE
+        entry; the id-stable restore on the redo — the fillet's own
+        command shape, the primitive's own economy)."""
+        state = {"node_id": None}
+
+        def execute():
+            if state["node_id"] is None:
+                nid = self._scene.add_sphere_node("", float(radius))
+            else:
+                # Redo: the same node returns with its ORIGINAL id
+                # (id-stable, ADR-0027 D2 — references never rebind).
+                nid = self._scene.restore_sphere_node(
+                    state["node_id"], "", float(radius))
+            state["node_id"] = nid
+            node = self._scene.get_node(nid)
+            label = node.name if node is not None else "Sphere"
+            self._node_params[nid] = {"radius": float(radius)}
+            self._node_types[nid] = "feat_sphere"
+            item = QTreeWidgetItem([label, "SPH"])
+            item.setData(0, Qt.UserRole, nid)
+            self._feature_tree.addTopLevelItem(item)
+            # The new primitive is the selection (the panel shows the
+            # recipe's surface — the radius editor rides the row).
+            self._feature_tree.setCurrentItem(item)
+            self._refresh_viewport()
+            self._status.showMessage(f"Created {label}", 3000)
+
+        def undo():
+            nid = state["node_id"]
+            if nid is not None and self._scene.remove_node(nid):
+                self._node_params.pop(nid, None)
+                self._node_types.pop(nid, None)
+                self._remove_tree_row(nid)
+                self._property_panel.clear()
+                self._refresh_viewport()
+
+        if self._command_stack:
+            self._command_stack.push(execute, undo, f"Create {name}")
+        else:
+            execute()
+        return state["node_id"]
 
     def on_create_sphere(self) -> None:
         self._create_registered("sphere")
@@ -2879,6 +2975,19 @@ class MainWindow(QMainWindow):
                 node.name, params,
                 self._chamfer_readonly_fields(node))
             return
+        if node.kind == "sphere" and node.sphere_radius > 0.0:
+            # The exact sphere primitive's own surface (K1 m11,
+            # ADR-0047 D3 — the FIRST FORMAT-BEARING CONSUMER's
+            # panel): the radius EDITABLE (the recipe's ONE
+            # authored parameter — the class-1 silent edit route),
+            # the born names, the counts and the volume read-only
+            # (the report module's own answers, the register's
+            # cited 4/3·π·r³ never recomputed here).
+            params = {"radius": float(node.sphere_radius)}
+            self._property_panel.set_parameters_and_readonly(
+                node.name, params,
+                self._sphere_readonly_fields(node))
+            return
         # Operation node (ADR-0027 D5): the placement offsets are the
         # editable params; the operand summary (names + ids) and any
         # dangling error are read-only context below them. The
@@ -3154,6 +3263,70 @@ class MainWindow(QMainWindow):
                     format(data["volume"], ".9g"), flag)
         return fields
 
+    def _sphere_readonly_fields(self, node) -> dict:
+        """The exact sphere primitive's read-only panel rows (K1
+        m11, ADR-0047 D3): the born names beside the geometry, the
+        counts and the volume from the report module. Every value is
+        a kernel answer — the names the queries' own renders matched
+        STRUCTURALLY (the shape_id's feature part equals the node's
+        id, the born entities' creator — never a name-string parse),
+        the numbers the report module's (the single consumer of the
+        mass API — the UI never recomputes a number). The rows LOOK,
+        they do not touch: QLabels rendered by
+        set_parameters_and_readonly, structurally incapable of
+        emitting parameter_changed (the mass rows' own discipline).
+        """
+        fields = {
+            "Kind": ("Sphere (exact primitive — the format citizen, "
+                     "K1 m11)"),
+        }
+        body = getattr(node, "sphere_brep", None)
+        if body is None:
+            # The creation materializes before installing; the edit
+            # re-materializes before returning. Declared for the
+            # reader, never surfaced mute.
+            fields["Body"] = "n/d — no materialized body"
+            return fields
+        import CAD_0
+        brep_mod = getattr(CAD_0, "brep", None) or CAD_0._CAD_0.brep
+
+        # ---- I NOMI IN SCENA: the born entities, beside the
+        # geometry (the structural match: the born rows' creator IS
+        # this node). The ADR-0023 §1 convention's own two —
+        # 'sph#<id>:sphere' and 'sph#<id>:seam' — plus any honestly
+        # unnamed remainder.
+        born_named = []
+        for i in range(brep_mod.face_count(body)):
+            q = brep_mod.face_query(body, i)
+            if q["shape_id"]["feature"] == node.id:
+                name = q["name"] if q["name"] else "- (honestly unnamed)"
+                born_named.append("{} [{}]".format(name, q["family"]))
+        for i in range(brep_mod.edge_count(body)):
+            q = brep_mod.edge_query(body, i)
+            if q["shape_id"]["feature"] == node.id:
+                name = q["name"] if q["name"] else "- (honestly unnamed)"
+                if name not in born_named:
+                    born_named.append(name)
+        if born_named:
+            fields["Born names"] = ", ".join(born_named)
+
+        # ---- The counts and the mass, from the report module (the
+        # one consumer of the mass API and the body query — the
+        # register's own cited closed form spoken, never re-derived).
+        report_mod = getattr(CAD_0, "report", None)
+        if report_mod is not None:
+            data = report_mod.body_report_data(body)
+            fields["Counts (V/E/F/H)"] = "{}/{}/{}/{}".format(
+                data["V"], data["E"], data["F"], data["H"])
+            fields["χ (V−E+F−H)"] = str(data["chi"])
+            if data["mass_error"] is not None:
+                fields["Volume"] = "n/d — {}".format(data["mass_error"])
+            else:
+                flag = "exact" if data["all_exact"] else "approximated"
+                fields["Volume"] = "{} ({})".format(
+                    format(data["volume"], ".9g"), flag)
+        return fields
+
     def _operation_info_fields(self, node_id: int, op: dict) -> dict:
         """Read-only property-panel fields for an operation node: the
         operand summary (names + ids) and, when dangling, the
@@ -3282,6 +3455,15 @@ class MainWindow(QMainWindow):
             # value, the whole map re-run through
             # set_chamfer_multi_setback — the same silent-edit road.
             self._push_chamfer_multi_setback_command(node_id, value)
+            return
+        if node_type == "feat_sphere" and name == "radius":
+            # The exact sphere's authored parameter (K1 m11,
+            # ADR-0047 D3 — the class-1 SILENT edit, the fillet
+            # radius's own road on the primitive's economy): the
+            # SAME road the binding travels (the recipe's field,
+            # ONE scene mutation, the body re-materialized), never
+            # a UI-side rebuild of the body.
+            self._push_sphere_radius_command(node_id, value)
             return
 
         old_value = self._node_params[node_id].get(name, 0.0)
@@ -3416,10 +3598,88 @@ class MainWindow(QMainWindow):
             apply(old_value, gesture=False)
 
         if self._command_stack:
-            self._command_stack.push(
-                execute, undo, f"FilletMulti radius {node_id}")
+            self._command_stack.push(execute, undo,
+                                     f"Set radius = {radius}")
         else:
             execute()
+
+    def _push_sphere_radius_command(self, node_id: int,
+                                    radius: float) -> None:
+        """The exact sphere's radius edit as ONE undo command (K1
+        m11, ADR-0047 D3 — the class-1 SILENT edit on the primitive's
+        own economy): the scene's set_sphere_radius — the recipe's
+        own field, the body re-materialized by the same pass the
+        loader walks (attach_sphere), the mesh marked dirty. The
+        counts never move (2V/1E/1F, chi = 2 — the topology is the
+        radius's own constant); the volume is the closed form's own
+        value at the new r. The value class is the door's own: a
+        non-finite or non-positive radius is refused BEFORE the
+        scene, the previous value stands, the words in the status
+        bar (the fillet radius command's own shape)."""
+        node = self._scene.get_node(node_id)
+        if node is None or node.kind != "sphere":
+            return
+        if not (radius > 0.0) or radius != radius:  # <= 0 or NaN
+            self._status.showMessage(
+                f"radius must be finite and > 0, got {radius} — "
+                "the previous value stands", 4000)
+            return
+        old_value = float(node.sphere_radius)
+
+        def apply(v: float, gesture: bool = False) -> None:
+            self._scene.set_sphere_radius(node_id, float(v))
+            self._node_params[node_id]["radius"] = float(v)
+            if gesture:
+                # PERF 4 — the radius edit is the gesture: the async
+                # road (the parameter edit's own act).
+                self._refresh_viewport_edit()
+            else:
+                self._refresh_viewport()
+            self._mark_modified()
+            # The register's own cited closed form, SPOKEN not
+            # re-derived (the report module's numbers the fillet's
+            # rows quote; here the status bar says the volume's own
+            # value at the new r, the TU pins the form at 1e-12).
+            self._status.showMessage(
+                f"Set radius = {v} — the sphere re-materialized "
+                "(the recipe's own field, ONE mutation)", 3000)
+            # The panel rows re-route from the recipe (the selected
+            # node IS the sphere when the edit came from its own
+            # editor): the read-only rows rebuilt on the NEXT loop
+            # pass (the deferred-refresh pattern, the fillet's own).
+            if self._selected_node_id == node_id:
+                node_now = self._scene.get_node(node_id)
+                if node_now is not None and \
+                        self._property_panel.current_label() == node_now.name:
+                    self._property_panel.update_values(
+                        {"radius": float(node_now.sphere_radius)})
+                    QTimer.singleShot(
+                        0, self._deferred_sphere_panel_refresh)
+
+        if self._command_stack:
+            self._command_stack.push(
+                lambda: apply(radius, True), lambda: apply(old_value),
+                f"Set radius = {radius}")
+        else:
+            apply(radius, True)
+
+    def _deferred_sphere_panel_refresh(self) -> None:
+        """Re-route the sphere's panel rows after the edit's own
+        editor handler returned (the deferred-refresh pattern,
+        _deferred_fillet_panel_refresh's own): the radius editor
+        stays alive (the committing editor), the read-only rows
+        rebuilt around it."""
+        nid = self._selected_node_id
+        if nid is None:
+            return
+        node = self._scene.get_node(nid) if self._scene else None
+        if node is None or node.kind != "sphere":
+            return
+        if self._property_panel.current_label() != node.name:
+            return
+        self._property_panel.set_parameters_and_readonly(
+            node.name, {"radius": float(node.sphere_radius)},
+            self._sphere_readonly_fields(node))
 
 
     def _deferred_fillet_panel_refresh(self) -> None:

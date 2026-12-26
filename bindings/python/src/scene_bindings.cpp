@@ -225,6 +225,24 @@ void bind_scene(nb::module_& m) {
             "The recipe's edge-reference, the STRING verbatim (the\n"
             "grammar's own form, character for character) — empty for\n"
             "non-fillet nodes.")
+        .def_prop_ro("sphere_radius",
+            [](const scene::SceneNode& n) {
+                return n.sphere ? n.sphere->radius : 0.0;
+            },
+            "The exact sphere primitive's recipe radius (K1 m11,\n"
+            "ADR-0047) — the authored parameter, ONE named field.\n"
+            "0.0 for non-sphere nodes (the registry's 'sphere' SDF\n"
+            "tag lives in builder+params, never here — the two\n"
+            "vocabularies never meet, ADR-0047 D1).")
+        .def_prop_ro("sphere_radius",
+            [](const scene::SceneNode& n) {
+                return n.sphere ? n.sphere->radius : 0.0;
+            },
+            "The exact sphere primitive's recipe radius (K1 m11,\n"
+            "ADR-0047) — the authored parameter, ONE named field.\n"
+            "0.0 for non-sphere nodes (the registry's 'sphere' SDF\n"
+            "tag lives in builder+params, never here — the two\n"
+            "vocabularies never meet, ADR-0047 D1).")
         .def_prop_ro("fillet_radius",
             [](const scene::SceneNode& n) {
                 return n.fillet ? n.fillet->radius : 0.0;
@@ -247,6 +265,16 @@ void bind_scene(nb::module_& m) {
             "The fillet's materialized exact body (an opaque\n"
             "CAD_0.bridge.BRepBody) or None — the last good body kept\n"
             "when the re-run refused; inspect via CAD_0.brep.face_query.")
+        .def_prop_ro("sphere_brep",
+            [](const scene::SceneNode& n) -> const brep::BRepBody* {
+                return n.sphere_body.get();
+            },
+            nb::rv_policy::reference_internal,
+            "The exact sphere primitive's materialized body (K1 m11,\n"
+            "ADR-0047 — an opaque CAD_0.bridge.BRepBody) or None;\n"
+            "inspect via CAD_0.brep.face_query. Re-materialized from\n"
+            "the recipe at creation, at the load's pass 2 and at the\n"
+            "silent radius edit (attach_sphere — ONE definition).")
         .def_prop_ro("fillet_refusal",
             [](const scene::SceneNode& n) {
                 return n.fillet_refusal;
@@ -1490,6 +1518,100 @@ void bind_scene(nb::module_& m) {
              "redo of create/delete). Builder tag + params are "
              "re-attached by the caller. Raises RuntimeError if the id "
              "is in use.")
+        // ---- The exact sphere primitive's scene surface (K1 m11,
+        // ADR-0047 D1/D3/D4 — the FIRST FORMAT-BEARING CONSUMER's
+        // own doors: the create, the id-stable restore, the silent
+        // radius edit) -----------------------------------------------
+        .def("add_sphere_node",
+             [](scene::Scene& s, const std::string& name,
+                double radius) {
+                 brep::SphereRecipe r;
+                 r.radius = radius;
+                 return s.add_sphere_node(name, std::move(r));
+             },
+             nb::arg("name"), nb::arg("radius"),
+             "Create an exact sphere primitive node (K1 m11, "
+             "ADR-0047): the recipe the census's last dash demanded "
+             "(the radius, one named field), the exact body "
+             "materialized from the recipe (2V/1E/1F, chi=2 — G1 "
+             "unit 2's own writer, the names 'sph#<id>:sphere' and "
+             "'sph#<id>:seam'). NO builder tag: the registry's "
+             "'sphere' stays the SDF world's own (ADR-0047 D1). "
+             "Returns the new node id; raises ValueError for the "
+             "value class (finite and > 0, the ADR-0029 family).")
+        .def("restore_sphere_node",
+             [](scene::Scene& s, std::uint32_t node_id,
+                const std::string& name, double radius) {
+                 brep::SphereRecipe r;
+                 r.radius = radius;
+                 return s.restore_sphere_node(node_id, name,
+                                               std::move(r));
+             },
+             nb::arg("node_id"), nb::arg("name"), nb::arg("radius"),
+             "Re-create an exact sphere primitive node with a PINNED "
+             "id (command redo of create/delete — the "
+             "restore_chamfer_node contract on the primitive's own "
+             "economy, ADR-0027 D2). Raises ValueError for the value "
+             "class, RuntimeError if the id is in use.")
+        .def("set_sphere_radius",
+             [](scene::Scene& s, std::uint32_t node_id, double radius) {
+                 return s.set_sphere_radius(node_id, radius);
+             },
+             nb::arg("node_id"), nb::arg("radius"),
+             "The class-1 SILENT radius edit (K1 m11, ADR-0047 D3 — "
+             "the set_fillet_radius pattern on the primitive's own "
+             "economy): ONE scene mutation, the recipe's own field, "
+             "the body re-materialized from the recipe, the mesh "
+             "marked dirty. Returns the new radius; raises "
+             "ValueError for the value class (finite and > 0) or "
+             "if the node is not an exact sphere.")
+        // ---- The exact sphere primitive's scene surface (K1 m11,
+        // ADR-0047 D1/D3/D4 — the FIRST FORMAT-BEARING CONSUMER's
+        // own doors: the create, the id-stable restore, the silent
+        // radius edit) -----------------------------------------------
+        .def("add_sphere_node",
+             [](scene::Scene& s, const std::string& name,
+                double radius) {
+                 brep::SphereRecipe r;
+                 r.radius = radius;
+                 return s.add_sphere_node(name, std::move(r));
+             },
+             nb::arg("name"), nb::arg("radius"),
+             "Create an exact sphere primitive node (K1 m11, "
+             "ADR-0047): the recipe the census's last dash demanded "
+             "(the radius, one named field), the exact body "
+             "materialized from the recipe (2V/1E/1F, chi=2 — G1 "
+             "unit 2's own writer, the names 'sph#<id>:sphere' and "
+             "'sph#<id>:seam'). NO builder tag: the registry's "
+             "'sphere' stays the SDF world's own (ADR-0047 D1). "
+             "Returns the new node id; raises ValueError for the "
+             "value class (finite and > 0, the ADR-0029 family).")
+        .def("restore_sphere_node",
+             [](scene::Scene& s, std::uint32_t node_id,
+                const std::string& name, double radius) {
+                 brep::SphereRecipe r;
+                 r.radius = radius;
+                 return s.restore_sphere_node(node_id, name,
+                                               std::move(r));
+             },
+             nb::arg("node_id"), nb::arg("name"), nb::arg("radius"),
+             "Re-create an exact sphere primitive node with a PINNED "
+             "id (command redo of create/delete — the "
+             "restore_chamfer_node contract on the primitive's own "
+             "economy, ADR-0027 D2). Raises ValueError for the value "
+             "class, RuntimeError if the id is in use.")
+        .def("set_sphere_radius",
+             [](scene::Scene& s, std::uint32_t node_id, double radius) {
+                 return s.set_sphere_radius(node_id, radius);
+             },
+             nb::arg("node_id"), nb::arg("radius"),
+             "The class-1 SILENT radius edit (K1 m11, ADR-0047 D3 — "
+             "the set_fillet_radius pattern on the primitive's own "
+             "economy): ONE scene mutation, the recipe's own field, "
+             "the body re-materialized from the recipe, the mesh "
+             "marked dirty. Returns the new radius; raises "
+             "ValueError for the value class (finite and > 0) or "
+             "if the node is not an exact sphere.")
         // ---- Extrude (ADR-0030 D2, unit 2) ----
         //
         // The extrude's scene surface, mirroring the subtract's:

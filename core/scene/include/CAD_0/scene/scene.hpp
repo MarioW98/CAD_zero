@@ -273,6 +273,22 @@ enum class NodeKind : std::uint8_t {
           // SDF twin (the fillet's own declaration two kinds over).
           // FeatureKind `con` in the naming plane; "cone" in the
           // dispatch.
+    Sphere, // the exact sphere primitive (K1 m11, ADR-0047 D1): the
+          // FIRST FORMAT-BEARING CONSUMER's own node kind — the
+          // recipe the census's last dash demanded (brep::
+          // SphereRecipe — the radius, ONE named field, the
+          // family's own economy), the materialized exact body
+          // DERIVED state rebuilt by the same pass (attach_sphere
+          // — creation, the loader's pass 2 AND the panel's silent
+          // edit), no SDF twin. THE TAG COLLISION (ADR-0047 D1,
+          // solved with a name): the builder registry's "sphere"
+          // tag STAYS the SDF world's own (every v0.x file's
+          // builder+params bytes keep their meaning forever); the
+          // exact sphere carries NO builder tag — the kind is the
+          // vocabulary, the recipe the payload, the mix refused at
+          // the loader. FeatureKind `sph` in the naming plane
+          // (kSphereNaming's own); "sphere" in the dispatch — the
+          // KIND vocabulary, never the builder's.
     };
 
 // The kind's name, for error messages ("must be a sketch-kind node").
@@ -287,6 +303,7 @@ inline std::string node_kind_name(NodeKind k) {
     case NodeKind::Chamfer: return "chamfer";
     case NodeKind::ChamferMulti: return "chamfer_multi";
     case NodeKind::Cone: return "cone";
+    case NodeKind::Sphere: return "sphere";
     }
     return "?";
 }
@@ -478,6 +495,21 @@ struct SceneNode {
     std::optional<brep::ConeRecipe> cone;
     std::unique_ptr<brep::BRepBody> cone_body;
 
+    // ---- The exact sphere primitive (K1 m11, ADR-0047 D1) ---------
+    // The FIRST FORMAT-BEARING CONSUMER's payload: the RECIPE alone
+    // (brep::SphereRecipe — the radius, one named field), the
+    // materialized exact body DERIVED state rebuilt by the same
+    // pass (attach_sphere — creation, the loader's pass 2, the
+    // panel's silent edit), never serialized. No operands, no
+    // discovery, no refusal path: the value class (finite, > 0)
+    // is the only gate, validated at creation, at the restore, at
+    // the edit and at the loader's own door. No SDF twin. No
+    // builder tag (ADR-0047 D1: the registry's "sphere" stays the
+    // SDF world's own — the kind is this vocabulary, the mix
+    // refused at the loader).
+    std::optional<brep::SphereRecipe> sphere;
+    std::unique_ptr<brep::BRepBody> sphere_body;
+
     // ---- THE TAVOLA'S LODGING (the morse-5 register's item 7, the
     // deferred item ADR-0036 D6 registered for "the first scene-side
     // consumer, the fillet's unit" — redeemed here, G2-u3 m4): the
@@ -556,6 +588,8 @@ struct SceneNode {
           chamfer_refusal(other.chamfer_refusal),
           chamfer_operand_id(other.chamfer_operand_id),
           ellipsoid(other.ellipsoid),
+          cone(other.cone),
+          sphere(other.sphere),
           tavola(other.tavola),
           operation_pending(other.operation_pending),
           operation_pending_error(other.operation_pending_error) {
@@ -567,6 +601,12 @@ struct SceneNode {
         }
         if (other.ellipsoid_body) {
             ellipsoid_body = brep::clone_body(*other.ellipsoid_body);
+        }
+        if (other.cone_body) {
+            cone_body = brep::clone_body(*other.cone_body);
+        }
+        if (other.sphere_body) {
+            sphere_body = brep::clone_body(*other.sphere_body);
         }
         if (other.hybrid) {
             auto sdf_clone =
@@ -607,6 +647,8 @@ struct SceneNode {
         chamfer_refusal = other.chamfer_refusal;
         chamfer_operand_id = other.chamfer_operand_id;
         ellipsoid = other.ellipsoid;
+        cone = other.cone;
+        sphere = other.sphere;
         tavola = other.tavola;
         if (other.fillet_body) {
             fillet_body = brep::clone_body(*other.fillet_body);
@@ -622,6 +664,16 @@ struct SceneNode {
             ellipsoid_body = brep::clone_body(*other.ellipsoid_body);
         } else {
             ellipsoid_body.reset();
+        }
+        if (other.cone_body) {
+            cone_body = brep::clone_body(*other.cone_body);
+        } else {
+            cone_body.reset();
+        }
+        if (other.sphere_body) {
+            sphere_body = brep::clone_body(*other.sphere_body);
+        } else {
+            sphere_body.reset();
         }
         if (other.hybrid) {
             auto sdf_clone =
@@ -705,16 +757,19 @@ inline DisplaySourceSnapshot snapshot_display_source(const SceneNode& n) {
     case NodeKind::Chamfer:
     case NodeKind::ChamferMulti:
     case NodeKind::Ellipsoid:
-    case NodeKind::Cone: {
+    case NodeKind::Cone:
+    case NodeKind::Sphere: {
         const brep::BRepBody* src =
             n.kind == NodeKind::Ellipsoid
                 ? n.ellipsoid_body.get()
                 : (n.kind == NodeKind::Cone
                        ? n.cone_body.get()
-                       : (n.kind == NodeKind::Chamfer ||
-                                  n.kind == NodeKind::ChamferMulti
-                              ? n.chamfer_body.get()
-                              : n.fillet_body.get()));
+                       : (n.kind == NodeKind::Sphere
+                              ? n.sphere_body.get()
+                              : (n.kind == NodeKind::Chamfer ||
+                                         n.kind == NodeKind::ChamferMulti
+                                     ? n.chamfer_body.get()
+                                     : n.fillet_body.get())));
         if (src != nullptr) {
             s.exact = brep::clone_body(*src);
         }
@@ -763,7 +818,8 @@ inline DisplayDerivation derive_display_mesh(
     case NodeKind::Chamfer:
     case NodeKind::ChamferMulti:
     case NodeKind::Ellipsoid:
-    case NodeKind::Cone: {
+    case NodeKind::Cone:
+    case NodeKind::Sphere: {
         if (s.exact == nullptr)
             break; // the refused/null body: the update_meshes skip
         brep::TessellationOptions opts;
@@ -1229,6 +1285,18 @@ inline void attach_cone(SceneNode& n) {
     n.cone_body = brep::make_cone(
         n.cone->base_radius, n.cone->height,
         {}, geometry::FeatureId{n.id});
+}
+
+// attach_sphere — the first format-bearing consumer's own
+// materialization (K1 m11, ADR-0047 D1): ONE definition for
+// creation, the loader's pass 2 AND the panel's silent edit (the
+// attach_cone pattern, the primitive's own economy — one number
+// and the factory). The node's own id is the feature (the naming
+// plane's creator part, 'sph#<id>' — kSphereNaming's own), the
+// body the exact sphere ALONE.
+inline void attach_sphere(SceneNode& n) {
+    n.sphere_body = brep::make_sphere(
+        n.sphere->radius, {}, geometry::FeatureId{n.id});
 }
 
 // fillet_box_class_call — THE BOX CLASS'S THREE DOORS (G5 m5,
@@ -3564,6 +3632,101 @@ public:
         return nodes_.back().id;
     }
 
+    // The exact sphere primitive's own creation (K1 m11, ADR-0047
+    // D1/D3 — the FIRST FORMAT-BEARING CONSUMER's node): the
+    // add_cone_node form one family over — the value class
+    // validated LOUDLY (finite, > 0 — the ADR-0029 family, the
+    // loader's own door); the body materialized FIRST, the node
+    // installed after (a refused creation touches nothing); the
+    // id the feature ('sph#<id>', kSphereNaming's creator part).
+    // The name defaults to "Sphere_<id>" (the operation rows' own
+    // pattern). No builder tag (ADR-0047 D1: the registry's
+    // "sphere" stays the SDF world's own — this kind never carries
+    // one, the mix refused at the loader).
+    std::uint32_t add_sphere_node(const std::string& name,
+                                   brep::SphereRecipe recipe) {
+        if (!(recipe.radius > 0.0) || !std::isfinite(recipe.radius))
+            throw std::invalid_argument(
+                "Scene::add_sphere_node: the recipe's radius must be "
+                "finite and > 0 (radius=" +
+                std::to_string(recipe.radius) +
+                ") - a non-positive or non-finite value degenerates "
+                "the surface (the ADR-0029 family, the typed value "
+                "class, the loader's own door).");
+        SceneNode node;
+        node.id = next_id_;
+        node.kind = NodeKind::Sphere;
+        node.sphere = std::move(recipe);
+        attach_sphere(node);
+        node.id = next_id_++;
+        node.name = name.empty()
+                        ? ("Sphere_" + std::to_string(node.id))
+                        : name;
+        nodes_.push_back(std::move(node));
+        notify(SceneChange::NodeAdded, nodes_.back().id);
+        return nodes_.back().id;
+    }
+
+    // Id-stable re-creation of an exact SPHERE node (the command
+    // redo and the delete-undo's other half — the restore pattern,
+    // the restore_chamfer_node contract on the primitive's own
+    // economy: the LIFO discipline, ADR-0027 D2, holds for the
+    // exact sphere too; the cone/ellipsoid never needed one — no
+    // UI consumer — the sphere IS the consumer, its door the
+    // pattern the next primitive voices reuse).
+    std::uint32_t restore_sphere_node(std::uint32_t id,
+                                      const std::string& name,
+                                      brep::SphereRecipe recipe) {
+        if (!(recipe.radius > 0.0) || !std::isfinite(recipe.radius))
+            throw std::invalid_argument(
+                "Scene::restore_sphere_node: the recipe's radius must "
+                "be finite and > 0 (the typed value class).");
+        if (get_node(id) != nullptr)
+            throw std::runtime_error(
+                "Scene::restore_sphere_node: id " +
+                std::to_string(id) +
+                " is already in use - restore-style insertion never "
+                "rebinds (ADR-0027 D2)");
+        SceneNode node;
+        node.id = id;
+        node.kind = NodeKind::Sphere;
+        node.sphere = std::move(recipe);
+        attach_sphere(node);
+        node.name = name.empty()
+                        ? ("Sphere_" + std::to_string(node.id))
+                        : name;
+        nodes_.push_back(std::move(node));
+        if (next_id_ <= id) next_id_ = id + 1;
+        notify(SceneChange::NodeAdded, id);
+        return id;
+    }
+
+    // THE RADIUS EDIT (K1 m11, ADR-0047 D3 — the panel's own door,
+    // the class-1 SILENT edit, the set_fillet_radius pattern on the
+    // primitive's own economy): ONE scene mutation, the recipe's own
+    // field, the body re-materialized from the recipe (attach_
+    // sphere — the same pass the loader walks), the mesh marked
+    // dirty. No reference, no discovery, no refusal state: the
+    // value class is the only gate (refused LOUDLY, the previous
+    // body kept). Returns the new radius (the caller's status
+    // words speak the closed form's own value at it).
+    double set_sphere_radius(std::uint32_t id, double radius) {
+        SceneNode* n = get_node_mut(id);
+        if (n == nullptr || !n->sphere.has_value())
+            throw std::invalid_argument(
+                "Scene::set_sphere_radius: node " +
+                std::to_string(id) +
+                " is not an exact sphere primitive");
+        if (!(radius > 0.0) || !std::isfinite(radius))
+            throw std::invalid_argument(
+                "Scene::set_sphere_radius: the radius must be finite "
+                "and > 0");
+        n->sphere->radius = radius;
+        attach_sphere(*n);
+        mark_dirty(id);
+        return radius;
+    }
+
     // The radius edit AFTER the load or at any later time: ONE scene
     // mutation, the recipe's own parameter (the class-1 SILENT edit —
     // the reference taken once, the re-run answers through the find;
@@ -4560,7 +4723,8 @@ public:
                 n.kind == NodeKind::Chamfer ||
                 n.kind == NodeKind::ChamferMulti ||
                 n.kind == NodeKind::Ellipsoid ||
-                n.kind == NodeKind::Cone) {
+                n.kind == NodeKind::Cone ||
+                n.kind == NodeKind::Sphere) {
                 // THE EXACT BODIES' DISPLAY MESH (G2-u3 m6-correttiva,
                 // the click-test's defect 1 — "the fillet applied does
                 // not show in the viewport"; the ellipsoid rides the
@@ -4579,10 +4743,13 @@ public:
                         ? n.ellipsoid_body.get()
                         : (n.kind == NodeKind::Cone
                                ? n.cone_body.get()
-                               : (n.kind == NodeKind::Chamfer ||
-                                          n.kind == NodeKind::ChamferMulti
-                                      ? n.chamfer_body.get()
-                                      : n.fillet_body.get()));
+                               : (n.kind == NodeKind::Sphere
+                                      ? n.sphere_body.get()
+                                      : (n.kind == NodeKind::Chamfer ||
+                                                 n.kind ==
+                                                     NodeKind::ChamferMulti
+                                             ? n.chamfer_body.get()
+                                             : n.fillet_body.get())));
                 if (exact != nullptr) {
                     brep::TessellationOptions opts;
                     opts.resolution = resolution;

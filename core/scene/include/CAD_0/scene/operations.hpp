@@ -267,6 +267,18 @@ inline OperationRebuildResult rebuild_operations_core(
         attach_cone(*n);
         if (notify) notify(n->id);
     }
+
+    // THE EXACT SPHERE NODES (K1 m11, ADR-0047 D1): the first
+    // format-bearing consumer's primitive re-runs the same way —
+    // no operands, no ordering, no refusal path (the value class
+    // the loader's own door), the body derived state rebuilt from
+    // the recipe's ONE number (attach_sphere — the same pass the
+    // panel's silent edit walks).
+    for (SceneNode* n : nodes) {
+        if (!n->sphere.has_value()) continue;
+        attach_sphere(*n);
+        if (notify) notify(n->id);
+    }
     return result;
 }
 

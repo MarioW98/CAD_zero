@@ -649,6 +649,31 @@ void bind_brep(nb::module_& m) {
         "'con#F:rim1', 'con#F:rim2', 'con#F:seam' (the ADR-0036 D1\n"
         "stamp). Raises ValueError for the value class (finite and\n"
         "> 0, the ADR-0029 family).");
+    // THE LAST DASH'S OWN WRITER (K1 m11, ADR-0047 D4): the exact
+    // sphere, queryable from Python — the make_box / make_cone
+    // precedent (the census reads the writer through the binding).
+    // NOTE (ADR-0047 D1): the brep module's make_sphere constructs
+    // the EXACT body; the builder registry's "sphere" tag (the
+    // Scene-side SDF world) stays what it always was — the two
+    // vocabularies never meet in the file.
+    brep_mod.def(
+        "make_sphere",
+        [](double radius,
+           const CAD_0::math::Vec3f& center, std::uint64_t feature) {
+            return CAD_0::brep::make_sphere(
+                radius,
+                CAD_0::math::Vec3d{center.x, center.y, center.z},
+                CAD_0::geometry::FeatureId{feature});
+        },
+        nb::arg("radius"), nb::arg("center") = CAD_0::math::Vec3f{0, 0, 0},
+        nb::arg("feature") = 0,
+        "The sphere factory (K1 m11, ADR-0047 D4): the seam-wired\n"
+        "single-face exact sphere (2V/1E/1F, chi=2 — G1 unit 2's own\n"
+        "writer, the slit-rectangle trim [0,2pi]x[0,pi], the poles\n"
+        "the degenerate pair), the names 'sph#F:sphere' and\n"
+        "'sph#F:seam' (the ADR-0023 §1 convention, kSphereNaming).\n"
+        "Raises ValueError for the value class (finite and > 0, the\n"
+        "ADR-0029 family).");
     // THE POLYGON UNION (H2-u5 m2, ADR-0025 + ADR-0037 D3): the door
     // reachable from Python — the three cases of the wall map's one
     // refusing brick answer (the crossing pair, the diagonal, the

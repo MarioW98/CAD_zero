@@ -68,10 +68,11 @@ namespace native = CAD_0::io::native;
 
 namespace {
 
-// rewrite_version_field (K1 m10, ADR-0046 D6 — the two-digit era's own
-// helper): a container's version string rewritten HONESTLY — the u32
-// JSON length prefix at offset 8 moves with the field (the "0.10.0"
-// string is one byte longer than any "0.N.0"), never a raw byte lie
+// rewrite_version_field (K1 m10/m11, ADR-0046 D6 / ADR-0047 D2 — the
+// two-digit era's own helper): a container's version string rewritten
+// HONESTLY — the u32 JSON length prefix at offset 8 moves with the
+// field (the "0.10.0"/"0.11.0" strings are one byte longer than any
+// "0.N.0"), never a raw byte lie
 // that would break the container's own arithmetic. The walk tests use
 // it to prove the no-op migrators moved NOTHING else.
 std::string rewrite_version_field(const std::string& container,
@@ -543,15 +544,16 @@ TEST_CASE("G6 m5 the migration: a 0.8-declaring file walks the "
         "cad0_g6m5_walk_eighth.CAD_0";
     native::save_file(tmp, sc, doc.camera);
     const std::string fresh = read_file(tmp);
-    // K1 m10, ADR-0046 D6: the current writer declares 0.10.0 — the
-    // fresh save carries the TENTH era; the walk below proves the
-    // eighth step's bytes never moved (the ninth walked whole too).
-    // THE CONTAINER'S OWN LAW: a hand-edited version field moves the
-    // JSON length with it (the first two-digit minor is one byte
-    // longer), so the rewrite carries the u32 length prefix — the
-    // helper (below, the house's own form for every two-digit-era
-    // walk) keeps the file HONEST while it lies about its era.
-    CHECK(fresh.find("\"version\": \"0.10.0\"") != std::string::npos);
+    // K1 m11, ADR-0047 D2: the current writer declares 0.11.0 — the
+    // fresh save carries the ELEVENTH era; the walk below proves the
+    // eighth step's bytes never moved (the ninth and tenth walked
+    // whole too). THE CONTAINER'S OWN LAW: a hand-edited version
+    // field moves the JSON length with it (the first two-digit
+    // minor is one byte longer), so the rewrite carries the u32
+    // length prefix — the helper (below, the house's own form for
+    // every two-digit-era walk) keeps the file HONEST while it lies
+    // about its era.
+    CHECK(fresh.find("\"version\": \"0.11.0\"") != std::string::npos);
     {
         const std::string as_v8 =
             rewrite_version_field(fresh, "0.8.0");
@@ -583,9 +585,10 @@ TEST_CASE("G6 m5 the migration: a 0.8-declaring file walks the "
         std::filesystem::remove(tmp_patched);
         std::filesystem::remove(tmp2);
     }
-    // The chain's own hook (K1 m10, ADR-0046 D6): the ninth step
-    // joined — 0.9.0 → 0.10.0, the first two-digit minor.
-    CHECK(native::migrator_count() == 9);
+    // The chain's own hook (K1 m11, ADR-0047 D2): the tenth step
+    // joined — 0.10.0 → 0.11.0, the last census dash's own step
+    // (the ninth was the first two-digit minor, m10's).
+    CHECK(native::migrator_count() == 10);
     std::filesystem::remove(tmp);
 }
 

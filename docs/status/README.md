@@ -117,8 +117,12 @@ what those runs verify, day after day:
   the tessellation fallback refuses its own non-watertight output
   rather than answer with a wrong sign (a watertight tessellator
   is the registered follow-up).
-- **The desktop app** (PySide6) — registry-driven Create menu,
-  feature tree, parametric property panel, undo/redo, viewport
+- **The desktop app** (PySide6) — registry-driven Create menu
+  (the SDF builders' loop untouched, K1 m11: the exact-sphere
+  KIND voice rides the sketch's own precedent — a node kind, not
+  a builder; the cone's and ellipsoid's voices the SAME seat's
+  next morso, registered), feature tree,
+  parametric property panel, undo/redo, viewport
   picking with 3D highlight, STL/OBJ import, STL/OBJ/3MF export,
   **booleans as tree features** ([ADR-0027](../adr/0027-phase-f-boolean-feature-slice.md)),
   and the **parametric sketcher** ([ADR-0030](../adr/0030-sketcher-mvp.md)):
@@ -152,7 +156,7 @@ what those runs verify, day after day:
   whose mesh cannot be derived is named on the viewport's
   status log, never dropped in silence. The Debug menu
   reports topology, mass and provenance.
-- **The native format** `.CAD_0` **v0.10.0** ([ADR-0007](../adr/0007-native-format-versioning.md)/[0007a](../adr/0007a-binary-blob-container.md); the v0.5 bump ADR-0040 D3.1/D6, the v0.6 bump ADR-0039 D6 — the rebased one; the v0.7 bump ADR-0042 D6, the v0.8 bump ADR-0043 D6.5, the v0.9 bump ADR-0045 D7.2, the v0.10 bump K1 m10 ADR-0046 D6 — THE FIRST TWO-DIGIT MINOR, the cone's era; the G row's own record):
+- **The native format** `.CAD_0` **v0.11.0** ([ADR-0007](../adr/0007-native-format-versioning.md)/[0007a](../adr/0007a-binary-blob-container.md); the v0.5 bump ADR-0040 D3.1/D6, the v0.6 bump ADR-0039 D6 — the rebased one; the v0.7 bump ADR-0042 D6, the v0.8 bump ADR-0043 D6.5, the v0.9 bump ADR-0045 D7.2, the v0.10 bump K1 m10 ADR-0046 D6 — THE FIRST TWO-DIGIT MINOR, the cone's era, the v0.11 bump K1 m11 ADR-0047 D2 — THE LAST CENSUS DASH, the exact sphere's era; the G row's own record):
   recipes as the source of truth, bodies the cache, atomic save,
   transactional load, the migrator chain from v0.1.0, bit-exact
   round-trips, byte-identical goldens — since v0.5 the sketch
@@ -422,11 +426,46 @@ each filled at its seat: 41 PASS cells, 1 dash over 42 — the
 sphere's serialization the whole remainder, its consumer's own
 morso as ever (the register's own words stand).**
 
+**K1 m11 (2026-12-26, the sphere's citizenship — ADR-0047): LA
+TAVOLA PIENA — the last dash paid by ITS OWN CONSUMER, the UI door
+the ADR-0042 seat registered ("the first UI consumer is its own
+morso"): 42 PASS cells, 0 dashes over 42, the census COMPLETO.
+THE RECIPE (the audit's own finding, quoted entire in the ADR's
+Context): NodeKind::Sphere — the exact-side PRIMITIVE's own node
+kind, the payload the recipe ALONE (SphereRecipe — the radius, ONE
+named field, the family's own economy), NO builder tag (the tag
+collision solved WITH A NAME: the registry's "sphere" stays the
+SDF world's own forever — the v0.x files' bytes keep their
+meaning, the two vocabularies never mix at any door), the value
+class finite/>0 the loader's own, the body DERIVED state
+(attach_sphere — creation, the pass 2, the panel's silent edit:
+ONE definition); THE FORMAT'S ELEVENTH STEP v0.10.0 → v0.11.0
+(the FIFTH capability bump, the additivity law — every v0.10 byte
+travels whole, the v0_10 golden WALKS the tenth step, no door
+before it), the anachronism gate (a sphere node in a < 0.11 file
+refused by name), the NEWER door (0.12+), the golden
+`native_v0_11_0.CAD_0` (the v0.10 document whole + the exact
+sphere node id 17, the guide case r = 1.4); THE CONSUMER'S DOOR
+(the bite the seat names): brep.make_sphere (the m10 pattern),
+the scene surface (add/restore/set — the id-stable restore and
+the class-1 silent edit, the doors the cone/ellipsoid never
+needed, the pattern their own voices reuse), the Create menu's
+"Create Exact Sphere" voice (a KIND voice, the sketch's own
+precedent — the registry's loop untouched), the SPH tree row, the
+panel's radius editor + the born names/counts/volume read-only
+(the report module's answers, the register's cited 4/3·π·r³ never
+recomputed), ONE undo per act (id-stable, ADR-0027 D2), the UI
+suite on the real MainWindow (offscreen, the widgets fired as the
+hand fires them); the click-test PENDING (the AI-draft law — the
+maintainer's hands the rite that waits, never claimed). The
+cone's and ellipsoid's Create voices: the SAME seat's next morso,
+registered, never hidden.**
+
 | family | writer | frame | chirality | mass | SSI rows | degenerates | serialization |
 |---|---|---|---|---|---|---|---|
 | Plane | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | Cylinder | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
-| Sphere | PASS | PASS | PASS | PASS | PASS | PASS | — |
+| Sphere | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | Cone | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | Torus | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | Ellipsoid | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
@@ -593,14 +632,21 @@ crash, the external radical branch with ρ = 0, the dedup's
 double edge) beside the internal far foot and the touch point's
 order purity — the zoo's own red counterproofs in
 test_k1_m4_zoo.cpp. *serialization* —
-**DASH**: THE AUDIT'S FINDING — the exact sphere is a kernel
-writer that is NOT a format citizen: no recipe births it (the
-builder registry's "sphere" constructs the SDF body, the faceted
-world's own), no binding exposes it (the brep module ships
-make_box and make_prism, not make_sphere); the exact sphere's
-faces never ride the file. The debt: the recipe question its
-first format-bearing consumer will pay — named here, priced by
-that consumer, never hidden.
+**PASS**: LANDED K1 m11 (2026-12-26, ADR-0047) — the audit's own
+finding paid BY ITS CONSUMER, the sentence that assigned this
+morso retired with its dash: the exact sphere is a format citizen
+NOW — the recipe births it (NodeKind::Sphere, the payload the
+radius named field ALONE, no builder tag: the registry's "sphere"
+stays the SDF world's own forever — the collision solved WITH A
+NAME, never a mute redefinition), the binding exposes it
+(brep.make_sphere, the m10 pattern, PLUS the scene surface
+add/restore/set the UI door needs), the exact sphere's face rides
+the file (the golden `native_v0_11_0.CAD_0`, the v0.10 document
+whole + the sphere node id 17, r = 1.4), the format's eleventh
+step v0.11.0 walking the whole chain behind it. The consumer's
+own door — the Create menu's exact-sphere voice, the panel's
+radius editor, ONE undo per act — paid in the same bite (the
+ADR-0042:391-394 seat, the click-test pending the AI-draft law).
 
 **Cone — 7 PASS, 0 dashes — LANDED K1 m10 (2026-12-25, ADR-0046):
 the family crosses the census.** *writer*: `make_cone(base_radius,

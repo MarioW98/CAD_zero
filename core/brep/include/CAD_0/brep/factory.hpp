@@ -652,6 +652,17 @@ struct ConeRecipe {
     double height{0.0};
 };
 
+// The exact sphere's recipe (K1 m11, ADR-0047 D1): the UI consumer's
+// own payload — the one-field recipe, the family's own economy (the
+// ellipsoid's two, the cone's two, the sphere ONE). The radius is
+// the authored parameter, the ONLY thing the file round-trips; the
+// materialized exact body is DERIVED state, rebuilt from this one
+// number by the same pass that materializes every recipe (the m4
+// padding lesson standing: NAMED FIELDS, never a raw struct image).
+struct SphereRecipe {
+    double radius{0.0};
+};
+
 // Create a cone B-Rep body — the wall patch plus the base disc —
 // with a seam wire (K1 m10, ADR-0046 D1: the five-dash family's
 // writer, the cylinder's own topology one family over).

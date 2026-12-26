@@ -185,8 +185,15 @@ struct NativeVersion {
 // bump's own rite: the cone's era begins at 0.10, every v0.9
 // byte travels whole — no door stands before it, the v0.9-DECLARING
 // golden WALKS the step, the anachronism gate at the payload
-// refuses a cone node in any file declaring < 0.10).
-inline constexpr NativeVersion kNativeVersion{0, 10, 0};
+// refuses a cone node in any file declaring < 0.10) and
+// 0.10.0 → 0.11.0 (K1 m11, ADR-0047 D2 — THE FIFTH CAPABILITY BUMP:
+// the exact sphere's era begins at 0.11, the LAST census dash paid
+// by its first format-bearing consumer, the UI door the ADR-0042
+// seat named; every v0.10 byte travels whole — no door stands
+// before it, the v0.10-DECLARING golden WALKS the tenth step, the
+// anachronism gate at the payload refuses an exact-sphere node in
+// any file declaring < 0.11).
+inline constexpr NativeVersion kNativeVersion{0, 11, 0};
 
 // A Migrator transforms a parsed JSON document from `from_version` to
 // `to_version`. Registered in a chain indexed by the version pair. The
@@ -210,7 +217,7 @@ inline constexpr NativeVersion kNativeVersion{0, 10, 0};
 using Migrator = std::function<void(json::JsonValue&)>;
 
 void register_migrator(NativeVersion from, NativeVersion to, Migrator m);
-std::size_t migrator_count() noexcept; // test hook: 9 (0.1→0.2, 0.2→0.3, 0.3→0.4, 0.4→0.5, 0.5→0.6, 0.6→0.7, 0.7→0.8, 0.8→0.9, 0.9→0.10)
+std::size_t migrator_count() noexcept; // test hook: 10 (0.1→0.2, 0.2→0.3, 0.3→0.4, 0.4→0.5, 0.5→0.6, 0.6→0.7, 0.7→0.8, 0.8→0.9, 0.9→0.10, 0.10→0.11)
 
 // Parse "MAJOR.MINOR.PATCH" (e.g. "0.1.0"). Throws std::runtime_error
 // with an explicit message on malformed input.
