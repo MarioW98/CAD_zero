@@ -346,6 +346,51 @@ what those runs verify, day after day:
   planned.
 - **G3 free surfaces** — declared as the ladder's third rung
   ([ADR-0031](../adr/0031-exact-brep-kernel.md)), not started.
+- **THE IMPOSED FRAME** (2026-12-27, the commitente's critique on
+  the record) — «stiamo completando la nicchia analitica invece di
+  affrontare i problemi e progredire»: the 42/42 census and the
+  option-(i) wall are a milestone INSIDE the analytic niche, not
+  toward an NX/CGM-class product. The five steps, ORDER IMPOSED,
+  each opening the next, every step gated by BINARY acceptance
+  criteria and a HUMAN review before it can die here as LANDED:
+  1. **The spline vocabulary** (BSpline2/BSpline3: eval, fitting at
+     declared error) — the gate of everything else;
+  2. **The registered decision option i → ii** — the first concrete
+     consumer: the oblique plane×cylinder solved at declared
+     tolerance, not refused;
+  3. **A real STEP corpus + OCCT as the offline oracle** (not
+     linked, no license problem) — the refusal rate on real pieces,
+     the baseline;
+  4. **The STEP AP203 writer/reader**;
+  5. **Only after**: per-subshape tolerances, the double on the
+     sketch, and thinning the ceremony.
+  **Step 1 LANDED 2026-12-27**
+  ([ADR-0049](../adr/0049-the-spline-vocabulary.md), AI-draft —
+  the human review PENDING, never claimed): the first
+  NON-analytic curve citizen — `bspline.hpp`, RATIONAL B-splines
+  (the conic-exact degree-2 form: the quarter-circle weights
+  1, √2/2, 1), de Boor on the homogeneous rows, the derivative by
+  the hodograph, three fitting doors (interpolate / fit_lsq with
+  the residual returned / fit_to_tolerance with the NAMED refusal
+  — a recorded answer, never a silent wrong spline), the error a
+  first-class `Tolerance` MEASURED on an independent 3× grid and
+  PRINTED in the TU (max/mean/RMS), the determinism digest
+  (ADR-0014). The TU `test_s09_bspline.cpp`: the degenerate line,
+  the quarter-circle exact against the kernel's own CircleCurve
+  (radial dev ≤ 1e-12, MEASURED 2.2e-16), the quarter-ellipse
+  against EllipseCurve (geometric residual MEASURED 9.0e-16), the
+  sinusoid (the step-2 shape) interpolated at 24 samples with the
+  PARAMETER LAW on the record — the p-curve's parameter is the
+  DOMAIN COORDINATE; the chord-length door re-parameters, and the
+  wrong door's measured 2.6e-02 is the number that taught it (the
+  right door `interpolate_at` measured 1.0e-05 ≤ the declared
+  1e-3) — fit at T = 1e-6 (measured max 6.7e-08, 64 controls, the
+  doubling ladder derived), the parabola LSQ residual ~9e-16
+  (roundoff), the TWO named refusals plus the angular-misuse
+  refusal, one digest for N evaluations. NO-BUMP: the format
+  untouched (v0.11.0). The tessellator's debit (S08, four live
+  seats) stays REGISTERED, its priority below the five steps —
+  not consumed here.
 - The sketcher's constraint solver's whole arc is LANDED (the
   register's record lives in the Phase G row below): m2 the solver,
   m3 the workbench, m4 the persistence — nothing of the line remains
