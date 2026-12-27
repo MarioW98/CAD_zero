@@ -14,8 +14,14 @@
 //   | plane ∥ axis, |d|=r  | tangent double  | one Line2 (doubled)    |
 //   | plane ∥ axis, |d|>r  | empty           | —                       |
 //   | oblique              | ELLIPSE         | the SINUSOID z(θ) —    |
-//   |                      |                 | NOT typifiable in G1:  |
-//   |                      |                 | REFUSED (G3's splines) |
+//   |                      |                 | the SSI table ANSWERS  |
+//   |                      |                 | it since S10 (ADR-0050,|
+//   |                      |                 | i → ii: BSpline2/3 at  |
+//   |                      |                 | declared error); THIS |
+//   |                      |                 | gate still refuses —   |
+//   |                      |                 | the boolean's frag-    |
+//   |                      |                 | ment classification   |
+//   |                      |                 | is the consuming unit  |
 //
 // The 3D typed curves: the entry returns the circle as (center,
 // radius) data and the lines as (point, direction) — the analytic
@@ -180,7 +186,13 @@ struct PlaneCylinderSSI {
         LinePair,    // plane ∥ axis, |d| < r: two parallel lines
         TangentLine, // plane ∥ axis, |d| = r (within tol): the double line
         Empty,       // plane ∥ axis, |d| > r: no intersection
-        Oblique,     // 0 < angle < π/2: the sinusoid p-curve — G3's
+        // 0 < angle < π/2: the sinusoid p-curve — typable since S09
+        // and ANSWERED by the SSI table since S10 (ADR-0050, i → ii:
+        // BSpline2/3 at declared error). THIS gate — the boolean's
+        // own authoring class — still returns it: the subtract's
+        // fragment classification consumes the fitted p-curve in
+        // ITS unit's step (the register's own order), not here.
+        Oblique,
     };
 
     Kind kind{Kind::Oblique};
@@ -346,9 +358,13 @@ inline PlaneCylinderSSI ssi_plane_cylinder(const PlaneSurface& plane,
 
     if (c > angle_tol && c < 1.0 - angle_tol) {
         // OBLIQUE: the intersection is an ellipse; on the cylinder's
-        // (θ, z) domain the p-curve is the SINUSOID z(θ) — not
-        // typifiable in the G1 vocabulary (D5's honest boundary; the
-        // G3 spline table owns it). Refused with the angle.
+        // (θ, z) domain the p-curve is the SINUSOID z(θ) —
+        // typable since S09 and ANSWERED by the SSI table since S10
+        // (ADR-0050, i → ii: the periodic BSpline at declared
+        // error). THIS gate — the boolean's own authoring class —
+        // still returns it with the angle: the subtract's fragment
+        // classification consumes the fitted p-curve in its unit's
+        // own step, not here.
         out.kind = PlaneCylinderSSI::Kind::Oblique;
         out.angle = std::acos(std::min(1.0, c));
         return out;

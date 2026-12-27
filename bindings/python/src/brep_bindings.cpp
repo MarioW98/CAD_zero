@@ -327,6 +327,24 @@ nb::dict ssi_domain_dict(const SsiDomainAnswer& d) {
     nb::list pcs;
     for (const PCurve& p : d.pcurves) pcs.append(pcurve_obj_raw(p));
     out["pcurves"] = pcs;
+    // S10, ADR-0050 (i → ii): the spline p-curves — the periodic
+    // BSpline2s in this face's own (u,v) domain, the parameter the
+    // DOMAIN COORDINATE. Plain values, the same discipline.
+    nb::list spcs;
+    for (const auto& s : d.spline_pcurves) {
+        nb::dict sd;
+        sd["degree"] = s.degree();
+        nb::list cps;
+        for (const auto& p : s.controls())
+            cps.append(nb::make_tuple(double(p.x), double(p.y)));
+        sd["controls"] = cps;
+        nb::list knots;
+        for (double k : s.knots()) knots.append(k);
+        sd["knots"] = knots;
+        sd["domain"] = nb::make_tuple(s.domain_lo(), s.domain_hi());
+        spcs.append(sd);
+    }
+    out["spline_pcurves"] = spcs;
     return out;
 }
 
@@ -356,6 +374,7 @@ nb::dict ssi_dict(const SsiResult& r) {
     case SsiResult::Kind::LinePair: kind = "line_pair"; break;
     case SsiResult::Kind::TangentLine: kind = "tangent_line"; break;
     case SsiResult::Kind::Coincident: kind = "coincident"; break;
+    case SsiResult::Kind::Spline: kind = "spline"; break;
     case SsiResult::Kind::OutOfTable: kind = "out_of_table"; break;
     }
     out["kind"] = kind;
@@ -381,6 +400,27 @@ nb::dict ssi_dict(const SsiResult& r) {
             d["v_ref"] = nb::make_tuple(double(c.v_ref.x),
                                          double(c.v_ref.y),
                                          double(c.v_ref.z));
+        } else if (c.kind == SsiCurve::Kind::Spline) {
+            // S10, ADR-0050 (i → ii): the declared-error curve. The
+            // payload: the control points (the answer, plain values
+            // — the query discipline), the measured ε, the periodic
+            // domain's own span [lo, hi) with the parameter law
+            // (θ ∈ [0, 2π) mapped by the fraction, SsiCurve::
+            // evaluate's own contract).
+            d["type"] = "spline";
+            nb::list cps;
+            for (const auto& p : c.spline.controls()) {
+                cps.append(nb::make_tuple(double(p.x), double(p.y),
+                                          double(p.z)));
+            }
+            d["controls"] = cps;
+            nb::list knots;
+            for (double k : c.spline.knots()) knots.append(k);
+            d["knots"] = knots;
+            d["degree"] = c.spline.degree();
+            d["declared_error"] = c.declared_error;
+            d["domain"] = nb::make_tuple(c.spline.domain_lo(),
+                                         c.spline.domain_hi());
         } else {
             d["type"] = "line";
             d["point"] = nb::make_tuple(double(c.point.x),

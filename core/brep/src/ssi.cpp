@@ -440,14 +440,18 @@ SsiResult refusal_for(const SurfRecord& ra, const SurfRecord& rb,
     }
     if (has_plane && has_cyl) {
         return wall(out,
-            "ssi_query: plane×cylinder — landed in the EXACT SUBTRACT's "
-            "own SSI entry (G1 unit 4, ADR-0032 D5: the ⊥ circle with "
-            "its Line2 on the cylinder domain, the ∥ line pair with the "
-            "tangent and empty cases, the oblique refused naming the "
-            "angle — the sinusoid lesson the table's criterion "
-            "generalizes). The table's general dispatch for this pair "
-            "arrives with the booleans (G2 unit 2). Remedy: consult the "
-            "subtract, or await unit 2.");
+            "ssi_query: plane×cylinder (perpendicular or parallel) — "
+            "landed in the EXACT SUBTRACT's own SSI entry (G1 unit 4, "
+            "ADR-0032 D5: the ⊥ circle with its Line2 on the cylinder "
+            "domain, the ∥ line pair with the tangent and empty "
+            "cases) — the table's general dispatch for these exact "
+            "classes arrives with the booleans (G2 unit 2). The "
+            "OBLIQUE class is ANSWERED since S10 (ADR-0050, i → ii): "
+            "a periodic BSpline3 at declared error, both domains' "
+            "p-curves beside it — reach it with an oblique pair. "
+            "Remedy: consult the subtract for the exact classes, "
+            "or pass an oblique plane×cylinder pair for the "
+            "approximated answer.");
     }
     if (has_plane) {
         return wall(out,
@@ -580,6 +584,149 @@ SsiResult entry_plane_sphere(const PlaneRec& pl, const SphereRec& sp,
         sph_dom.frame_azimuth = pl.u_axis;
         sph_dom.pcurves.push_back(latitude_pc(latitude_v(-d, R)));
     }
+    return out;
+}
+
+// ENTRY 4b (S10, ADR-0050 — the decision i → ii): plane × cylinder,
+// the OBLIQUE class answered at declared error. The exact classes
+// keep their owners: ⊥ axis is the exact subtract's circle (the
+// pair's route stays with the boolean that authored it, unit 2's
+// general dispatch); ∥ axis is the line-pair class, the boolean's
+// own; ONLY the oblique middle (0 < |d̂·n| < 1) moves from wall to
+// answer.
+//
+// THE MATHEMATICS (the ADR's own reference, the CYLINDER'S frame —
+// the derivation authority, never the plane's):
+//     u₁, u₂ = the orthonormal base ⊥ the axis d̂
+//     γ(θ) = o + R·(cos θ·u₁ + sin θ·u₂) + v(θ)·d̂,
+//     v(θ) = −((o−p₀)·n + R·cos θ·(u₁·n) + R·sin θ·(u₂·n))/(d̂·n)
+// γ(θ) lies EXACTLY on the cylinder (radius R by construction) and
+// EXACTLY on the plane (the v solves (γ−p₀)·n = 0 by construction)
+// — the section ellipse, in closed form per θ. The ANSWER is a
+// periodic cubic BSpline3 fitted to γ (the S09 vocabulary, the S10
+// periodic door): double the controls from 8 until the INDEPENDENT
+// witness grid measures ε ≤ kSectionTol, the cap a LOUD failure.
+// The p-curves are periodic BSpline2s in BOTH domains, PARAMETER =
+// THE DOMAIN COORDINATE (the S09 law): the cylinder's (u = the
+// surface's own azimuth law, v = v(θ)) and the plane's own (u,v)
+// frame.
+SsiResult entry_plane_cyl_oblique(const PlaneRec& pl, const CylRec& cy,
+                                  SsiResult& out,
+                                  SsiDomainAnswer& plane_dom,
+                                  SsiDomainAnswer& cyl_dom) {
+    const math::Vec3d n = pl.normal;
+    const math::Vec3d d_hat = cy.axis_dir.normalized();
+    const double dn = d_hat.dot(n);
+    const double adn = std::abs(dn);
+
+    // The class gate: the oblique middle alone. ⊥ stays with the
+    // subtract's exact entry; ∥ stays the boolean's line-pair class
+    // (both by name, the honest boundaries). NOTE: this entry is
+    // REACHED only from the oblique branch of the pair's dispatch —
+    // the gate is the defense in depth, not the router.
+    if (adn >= 1.0 - 1e-12) {
+        return wall(out,
+                    "ssi_query: plane×cylinder perpendicular - the "
+                    "exact circle, the EXACT SUBTRACT's own landed "
+                    "entry (G1 unit 4, ADR-0032 D5). Remedy: consult "
+                    "the subtract.");
+    }
+    if (adn <= 1e-12) {
+        return wall(out,
+                    "ssi_query: plane×cylinder parallel - the line "
+                    "pair (the tangent and empty cases beside it), "
+                    "the EXACT SUBTRACT's own landed entry (G1 unit "
+                    "4). Remedy: consult the subtract.");
+    }
+
+    // The cylinder's own orthonormal base: e₀ = the seam azimuth,
+    // e₁ = d̂ × e₀ (right-handed around the axis — the CylRec's
+    // own derived frame, the u_of/v_of discipline's sibling).
+    const math::Vec3d e0 = cy.azimuth0.normalized();
+    const math::Vec3d e1 = d_hat.cross(e0).normalized();
+
+    const double R = cy.radius;
+    const math::Vec3d o = cy.axis_point;
+    const math::Vec3d p0 = pl.origin;
+    const math::Vec3d w0 = o - p0;
+    const double w0n = w0.dot(n);
+    const double e0n = e0.dot(n);
+    const double e1n = e1.dot(n);
+
+    // γ(θ): the EXACT section point at the parameter θ ∈ [0, 2π).
+    const auto gamma = [&](double theta) {
+        const double c = std::cos(theta), s = std::sin(theta);
+        const double v = -((w0n + R * c * e0n + R * s * e1n) / dn);
+        return o + e0 * (R * c) + e1 * (R * s) + d_hat * v;
+    };
+
+    // The 3D curve: the periodic fit at declared error. The
+    // tolerance is the ADR's own ε grade — one order tighter than
+    // the bands' decision value (kDefaultLinear 1e-6 mm), the S10
+    // contract: 1e-7 mm.
+    constexpr double kSectionTol = 1e-7; // mm, ADR-0050
+    const auto fit3 = BSpline3::fit_periodic_to_tolerance(
+        gamma, 0.0, kTwoPi,
+        math::Tolerance::linear(kSectionTol), /*cap=*/512, /*deg=*/3);
+
+    // The p-curves, same door, both domains — PARAMETER = THE DOMAIN
+    // COORDINATE (S09's law, the lesson the sinusoid taught). THE
+    // TWO DOORS (S10's own lesson, on the record): the cylinder's
+    // domain has a SEAM (u is an azimuth, periodic 2π) — its p-curve
+    // is a GRAPH v(u), and the closed-curve door interpolates
+    // through the seam jump and never converges (the measured
+    // 5.449, flat at every refinement — the number that taught the
+    // graph door). The PLANE's domain has no seam: its p-curve is a
+    // closed curve in the plane's own (u,v), the closed door's own
+    // world. The cylinder's u follows the SURFACE'S OWN azimuth law
+    // (CylRec::u_of's domain: u = ±θ per u_sign, normalized to
+    // [0, 2π)); the plane's (u,v) is the point's own projection
+    // (the PlaneSurface rule, evaluate's inverse).
+    const double u_sign = cy.u_sign;
+    const auto cyl_pc = [&](double theta) {
+        const double c = std::cos(theta), s = std::sin(theta);
+        const double v = -((w0n + R * c * e0n + R * s * e1n) / dn);
+        return math::Vec2d{norm_two_pi(u_sign * theta), v};
+    };
+    const auto plane_pc = [&](double theta) {
+        const math::Vec3d p = gamma(theta) - p0;
+        return math::Vec2d{p.dot(pl.u_axis), p.dot(pl.v_axis)};
+    };
+    const auto fit2_cyl = BSpline2::fit_periodic_graph_to_tolerance(
+        cyl_pc, 0.0, kTwoPi,
+        math::Tolerance::linear(kSectionTol), 512, 3);
+    const auto fit2_plane = BSpline2::fit_periodic_to_tolerance(
+        plane_pc, 0.0, kTwoPi,
+        math::Tolerance::linear(kSectionTol), 512, 3);
+
+    // The answer: the SAME result type, the new kind. ε is the
+    // MEASURED maximum (the witness grid's own number, declared in
+    // the message — printed, never felt).
+    const double eps = fit3.error.max;
+    out.kind = SsiResult::Kind::Spline;
+    out.provenance = ProvenanceInfo::approximated(eps);
+    SsiCurve c;
+    c.kind = SsiCurve::Kind::Spline;
+    c.spline = fit3.spline;
+    c.declared_error = eps;
+    out.curves.push_back(std::move(c));
+    cyl_dom.spline_pcurves.push_back(std::move(fit2_cyl.spline));
+    plane_dom.spline_pcurves.push_back(std::move(fit2_plane.spline));
+    std::ostringstream os;
+    os << "the oblique section ellipse (|d.n| = " << num(adn)
+       << "): the EXACT curve gamma(theta) answered as a periodic "
+          "cubic BSpline3 at DECLARED error - epsilon = "
+       << std::scientific << std::setprecision(3) << eps
+       << " mm, MEASURED on the independent witness grid (3x the "
+          "fit samples, half-step offset), controls "
+       << fit3.spline.control_count() << " (the doubling ladder "
+          "from 8); the p-curves are periodic BSpline2s in BOTH "
+          "domains at the same declared error (cylinder "
+       << fit2_cyl.spline.control_count() << " controls, plane "
+       << fit2_plane.spline.control_count() << "), the parameter "
+          "the DOMAIN COORDINATE (the S09 law). Provenance "
+          "approximated(epsilon) - never laundered as exact.";
+    out.message = os.str();
     return out;
 }
 
@@ -1455,6 +1602,28 @@ SsiResult ssi_query(const BRepBody& body_a, FaceId face_a,
         // general pair the wall ---------------------------------------
         [&](const EllipsoidRec& e1, const EllipsoidRec& e2) {
             return entry_ellipsoid_ellipsoid(e1, e2, out, tol);
+        },
+
+        // ---- ENTRY 4b (S10, ADR-0050 — i → ii): plane × cylinder
+        // (either order). The class gate: the OBLIQUE middle is
+        // ANSWERED at declared error (the periodic door); the
+        // exact classes keep their owners (the subtract's ⊥ circle
+        // and ∥ line pair — the honest boundaries, by name).
+        [&](const PlaneRec& pl, const CylRec& cy) {
+            const double adn =
+                std::abs(cy.axis_dir.normalized().dot(pl.normal));
+            if (adn > 1e-12 && adn < 1.0 - 1e-12)
+                return entry_plane_cyl_oblique(pl, cy, out,
+                                               out.a, out.b);
+            return refusal_for(ra, rb, out);
+        },
+        [&](const CylRec& cy, const PlaneRec& pl) {
+            const double adn =
+                std::abs(cy.axis_dir.normalized().dot(pl.normal));
+            if (adn > 1e-12 && adn < 1.0 - 1e-12)
+                return entry_plane_cyl_oblique(pl, cy, out,
+                                               out.b, out.a);
+            return refusal_for(ra, rb, out);
         },
 
         // ---- ENTRY 8 (K1 m10, ADR-0046 D4): plane × cone ⊥ axis

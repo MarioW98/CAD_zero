@@ -113,6 +113,7 @@
 #pragma once
 
 #include "CAD_0/brep/analytic.hpp"
+#include "CAD_0/brep/bspline.hpp"
 #include "CAD_0/brep/curve.hpp"
 #include "CAD_0/brep/topology.hpp"
 
@@ -127,10 +128,28 @@ namespace CAD_0::brep {
 struct SsiCurve {
     enum class Kind : std::uint8_t {
         Circle,  // center + radius in the (u_ref, v_ref) plane
-        Line     // point + direction (the infinite reference line)
+        Line,    // point + direction (the infinite reference line)
+        // S10, ADR-0050 (i → ii): the DECLARED-ERROR curve — the
+        // oblique section's periodic BSpline3, the first
+        // approximated citizen of the table's answers. The payload
+        // carries the SPLINE ITSELF plus the measured maximum
+        // error ε (the witness grid's own number, on the record in
+        // the message too): the answer is the same RESULT type the
+        // solved entries return — a new KIND, not a new result.
+        Spline
     };
 
     Kind kind{Kind::Circle};
+
+    // Spline payload: the periodic cubic BSpline3 over the
+    // parameter θ ∈ [0, 2π) — the EXACT section γ(θ) fitted at
+    // declared error (the domain [p, n+p) of the periodic form maps
+    // by the fraction of the period: evaluate(lo + frac·(hi−lo))
+    // walks the full curve, frac = θ/2π). declared_error is the
+    // MEASURED maximum deviation on the independent witness grid —
+    // the number the provenance carries and the TU prints.
+    BSpline3 spline{};
+    double declared_error{0.0};
 
     // Circle payload: the center, the radius, and the DERIVED
     // in-plane frame — evaluate(t) = center + r·(cos t·u_ref +
@@ -145,10 +164,20 @@ struct SsiCurve {
     math::Vec3d point{};
     math::Vec3d dir{};
 
+    // evaluate(t): t is the SECTION PARAMETER θ ∈ [0, 2π) for the
+    // Spline kind (mapped onto the periodic domain by the
+    // fraction of the period); the Circle/Line kinds keep their
+    // own parameter laws.
     math::Vec3d evaluate(double t) const {
         if (kind == Kind::Circle)
             return center + u_ref * (radius * std::cos(t)) +
                    v_ref * (radius * std::sin(t));
+        if (kind == Kind::Spline) {
+            const double frac = t * (1.0 / 6.28318530717958647692);
+            const double lo = spline.domain_lo();
+            const double hi = spline.domain_hi();
+            return spline.evaluate(lo + frac * (hi - lo));
+        }
         return point + dir * t;
     }
 };
@@ -169,6 +198,16 @@ struct SsiDomainAnswer {
     // The typed p-curves, in the 3D curves' order. Neutral region
     // bits (see the header's REGION-SIDE NEUTRALITY note).
     std::vector<PCurve> pcurves{};
+
+    // S10, ADR-0050 (i → ii): the SPLINE p-curves, in the same
+    // traversal order — the periodic BSpline2s the approximated
+    // entries author in this face's own (u,v) domain, PARAMETER =
+    // THE DOMAIN COORDINATE (the S09 law: u for the cylinder, the
+    // plane's own u for the plane — the chord-length door
+    // re-parameters and is not used). pcurve.hpp is FROZEN: the
+    // spline p-curves live HERE, in the answer, beside the typed
+    // ones — the authored-loop vocabulary does not move.
+    std::vector<BSpline2> spline_pcurves{};
 };
 
 // The table's answer, in full.
@@ -182,6 +221,12 @@ struct SsiResult {
         TangentLine, // the double line (cylinder×cylinder d=2r)
         Coincident,  // the co-radial degenerate (equal spheres; coaxial equal
                      // cylinders) — the dedup rule's trigger, reported
+        // S10, ADR-0050 (i → ii): the DECLARED-ERROR answer — one
+        // approximated 3D curve (Kind::Spline in `curves`) with its
+        // spline p-curves in BOTH domains. The provenance carries
+        // the measured ε (approximated(ε), never laundered as
+        // exact); the message declares the measured maximum error.
+        Spline,
         OutOfTable   // THE WALL: the refusal record (message carries all)
     };
 

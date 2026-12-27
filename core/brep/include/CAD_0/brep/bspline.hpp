@@ -741,6 +741,138 @@ public:
         }
     }
 
+    // --- The PERIODIC GRAPH door (S10's own lesson, ADR-0050) ----
+    //
+    // A p-curve over a domain WITH A SEAM (the cylinder's u is an
+    // AZIMUTH, periodic 2π) is a GRAPH v(u), not a closed curve in
+    // the plane (u,v): its x is the IDENTITY u ↦ u, which at the
+    // seam jumps 2π→0 — a closed-curve fit interpolates THROUGH the
+    // jump and never converges (the measured 5.449, flat at every
+    // refinement — the number that taught this door). The graph
+    // door FIXES the x by construction: controls x_j = u0 + P·(j−1)/n
+    // (P = u1−u0, the offset derived from the cardinal weights'
+    // first moment: sum k·w_k = 1), CONTINUED past n (never wrapped)
+    // so the spline's x is exactly the identity on the domain —
+    // u walks [u0, u1] monotone, and the CONSUMER reads it mod the
+    // period. The y alone is periodic: the circulant solve runs on
+    // the v samples, the wrap duplicated. The witness then measures
+    // |S_y(s) − v(u(S_x(s)))| — the graph's own error, no seam in
+    // it ever.
+    static FitResult<Vec> fit_periodic_graph_to_tolerance(
+        const std::function<Vec(double)>& oracle, double u0, double u1,
+        const math::Tolerance& tol, std::size_t cap = 512,
+        std::size_t degree = 3) {
+        if (!(u1 > u0))
+            throw std::invalid_argument(
+                "bspline::fit_periodic_graph_to_tolerance: empty "
+                "domain [" + std::to_string(u0) + ", " +
+                std::to_string(u1) + "]");
+        if (!tol.is_linear())
+            throw std::invalid_argument(
+                "bspline::fit_periodic_graph_to_tolerance: the "
+                "tolerance must be LINEAR — an angular tolerance has "
+                "no meaning here");
+        if (kDim != 2)
+            throw std::invalid_argument(
+                "bspline::fit_periodic_graph_to_tolerance: the graph "
+                "door is the 2D p-curve's own (BSpline2) — the "
+                "space curves use the closed-curve door");
+        const double T = tol.value;
+        const double P = u1 - u0;
+        std::size_t n = 8;
+        for (int pass = 1;; ++pass) {
+            if (n > cap) {
+                std::ostringstream os;
+                os << "bspline::fit_periodic_graph_to_tolerance: the "
+                      "declared tolerance T = " << std::scientific
+                   << std::setprecision(3) << T
+                   << " was NOT met — the control-point cap " << cap
+                   << " was reached (the graph is not spline-"
+                      "representable at this budget) — a LOUD failure "
+                      "by name, never a silent almost";
+                throw std::runtime_error(os.str());
+            }
+            // The v samples at n uniform domain parameters; the y
+            // circulant solve (the closed door's own matrix).
+            std::vector<Vec> samples;
+            samples.reserve(n);
+            for (std::size_t j = 0; j < n; ++j) {
+                Vec s = oracle(u0 + P * static_cast<double>(j) /
+                                        static_cast<double>(n));
+                // The oracle answers the FULL point; the x the door
+                // fixes itself. Keep only the payload (y = index 1)
+                // and DISCARD the oracle's x — a wrong x from the
+                // oracle would smuggle a second parametrization in.
+                s[0] = 0.0;
+                samples.push_back(s);
+            }
+            // The circulant collocation on the y coordinate alone.
+            std::vector<double> A(n * n, 0.0);
+            double w[kMaxDegree + 2];
+            cardinal_weights_(degree, w);
+            for (std::size_t j = 0; j < n; ++j)
+                for (std::size_t k = 0; k <= degree; ++k)
+                    A[j * n + (j + k) % n] = w[k];
+            std::vector<double> rhs(n);
+            for (std::size_t j = 0; j < n; ++j) rhs[j] = samples[j][1];
+            const std::vector<double> y =
+                solve_banded(A, rhs, n);
+            // The controls: x = the identity, CONTINUED past n —
+            // never wrapped; y = the solve, wrapped (the last
+            // degree controls duplicate the first ones). The x
+            // OFFSET is DERIVED from the cardinal weights' first
+            // moment: at the node t = j+p the de Boor reads x =
+            // Σ w_k·x_{j+k} = a + d·(1 + Σk·w_k + j) and the
+            // identity demands x(j) = u0 + P·j/n, so a = u0 − d·(1
+            // + Σk·w_k) (Σk·w_k = 1 for every degree's symmetric
+            // triangle: degree 3 → (0·⅙ + 1·⅔ + 2·⅙) = 1) — the
+            // first draft guessed u0 − d and measured a +d/2-ish
+            // seam shift on the witness; the derivation is the
+            // authority (the probe's own numbers).
+            const double d = P / static_cast<double>(n);
+            double first_moment = 0.0;
+            for (std::size_t k = 0; k <= degree; ++k)
+                first_moment += static_cast<double>(k) * w[k];
+            const double a = u0 - d * (1.0 + first_moment);
+            std::vector<Vec> ctrl(n + degree);
+            for (std::size_t j = 0; j < n + degree; ++j) {
+                ctrl[j][0] = a + static_cast<double>(j + 1) * d;
+                ctrl[j][1] = y[j % n];
+            }
+            std::vector<double> u_knots(n + 2 * degree + 1, 0.0);
+            for (std::size_t i = 0; i < u_knots.size(); ++i)
+                u_knots[i] = static_cast<double>(i);
+            BSplineT spline(degree, std::move(u_knots), std::move(ctrl),
+                            std::vector<double>(n + degree, 1.0));
+            // The witness: 3× the grid, half-step offset, on the
+            // GRAPH error — x is exact by construction, so the
+            // measure is the v-gap at the witness's own u.
+            const std::size_t q = 3 * n;
+            FitError err{};
+            for (std::size_t i = 0; i < q; ++i) {
+                const double upar = u0 + P *
+                    (static_cast<double>(i) + 0.5) /
+                    static_cast<double>(q);
+                const double frac = (upar - u0) / P;
+                const Vec sv = spline.evaluate(
+                    spline.domain_lo() +
+                    frac * (spline.domain_hi() - spline.domain_lo()));
+                const Vec ov = oracle(upar);
+                const double du = sv[0] - upar; // exact by construction
+                const double dv = sv[1] - ov[1];
+                const double dd = std::sqrt(du * du + dv * dv);
+                err.max = std::max(err.max, dd);
+                err.mean += dd;
+                err.rms += dd * dd;
+            }
+            err.mean /= static_cast<double>(q);
+            err.rms = std::sqrt(err.rms / static_cast<double>(q));
+            if (err.max <= T)
+                return {std::move(spline), err};
+            n *= 2;
+        }
+    }
+
 private:
     // cardinal_weights_(p, w): the degree-p uniform B-spline basis
     // values N_i(p) at the interior integer node t = p (the knots
