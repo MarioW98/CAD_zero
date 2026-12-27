@@ -682,8 +682,21 @@ public:
                 "must be LINEAR (a geometric error in the point's own "
                 "units) — an angular tolerance has no meaning here");
         const double T = tol.value;
+        // THE GUARD IS THE CONTROL-POINT COUNT — `n > cap` at the
+        // loop's head below is the explicit, finite stop: a LOUD
+        // named refusal (the A7-pinned verdict), never a silent
+        // almost, never an unbounded ladder. The first draft also
+        // carried a `pass` counter that nothing read — dead under
+        // the CI's clang-19 (-Wunused-but-set-variable: set, never
+        // read; GCC's model counts ++x as a use, which is why the
+        // local build stayed green) — the corrective REMOVES the
+        // dead variable (the sanctioned alternative: the equivalent
+        // guard was already in the body) instead of adding a second,
+        // arithmetically incoherent one (a fixed 16-pass budget
+        // reads 8·2¹⁵ = 262144 points at the DEFAULT cap 512, and
+        // dead code at the TU's cap 64 — the cap IS the budget).
         std::size_t n = 8; // the prompt's floor: start at 8
-        for (int pass = 1;; ++pass) {
+        for (;;) {
             if (n > cap) {
                 std::ostringstream os;
                 os << "bspline::fit_periodic_to_tolerance: the declared "
@@ -779,8 +792,14 @@ public:
                 "space curves use the closed-curve door");
         const double T = tol.value;
         const double P = u1 - u0;
+        // THE GUARD IS THE CONTROL-POINT COUNT (the closed door's
+        // own law, one comment up): `n > cap` at the loop's head is
+        // the explicit, finite stop, LOUD by name; the corrective
+        // removed the dead `pass` counter nothing read (the CI's
+        // clang-19 verdict; GCC counts ++x as a use — the local
+        // blind spot the red CI taught).
         std::size_t n = 8;
-        for (int pass = 1;; ++pass) {
+        for (;;) {
             if (n > cap) {
                 std::ostringstream os;
                 os << "bspline::fit_periodic_graph_to_tolerance: the "
