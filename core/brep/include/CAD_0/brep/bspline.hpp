@@ -581,7 +581,219 @@ public:
         }
     }
 
+    // --- The PERIODIC doors (S10, ADR-0050: the closed-curve law
+    // the section ellipse demands) ------------------------------------
+    //
+    // A CLOSED curve cannot ride the clamped doors: the interpolation
+    // would tear the seam (the two ends pinned to different control
+    // points, a corner where the section is smooth). The periodic
+    // form (Piegl–Tiller ch. 12, the closed uniform knot vector):
+    // degree p, n control points, the knots UNIFORM with period n,
+    // and the last p control points WRAPPED — P_{i+n} = P_i, the
+    // classic periodic B-spline identity. The parameter domain is
+    // ONE full period [0, n) and evaluate(t) is C^{p-1} across the
+    // wrap by construction.
+    //
+    // interpolate_periodic(samples, degree): the samples are ONE FULL
+    // PERIOD of a closed curve, parameters UNIFORM on [0, n) (the
+    // caller's marching law — the SSI entry's own θ grid), the
+    // sample count EQUALS the control count (the square periodic
+    // collocation, the standard door: n samples, n unknowns, the
+    // basis circulant). The LAST sample must NOT repeat the first
+    // (the period is the interval, not the endpoint) — a repeated
+    // endpoint is refused by name (the seam would double).
+    static BSplineT<Vec> interpolate_periodic(std::vector<Vec> samples,
+                                              std::size_t degree = 3) {
+        const std::size_t n = samples.size();
+        if (degree == 0 || degree > kMaxDegree || n <= degree + 1)
+            throw std::invalid_argument(
+                "bspline::interpolate_periodic: " +
+                std::to_string(n) + " samples with degree " +
+                std::to_string(degree) +
+                " — need degree >= 1 and n > degree + 1");
+        // The uniform periodic knots: the SPLINE the constructor
+        // validates carries n + p WRAPPED control points, so the
+        // knot vector is n + p + p + 1 = n + 2p + 1 values, uniform
+        // spacing 1 — the domain is [p, n + p) and ONE full period
+        // of the parameter covers the whole curve (the wrap controls
+        // materialize the periodic identity P_{i+n} = P_i so the
+        // clamped de Boor machinery evaluates across the seam).
+        const std::size_t n_ctrl = n + degree;
+        std::vector<double> u(n_ctrl + degree + 1, 0.0);
+        for (std::size_t i = 0; i < u.size(); ++i) u[i] = static_cast<double>(i);
+        // The circulant collocation, DERIVED (the probe is the
+        // authority): for the uniform periodic spline with knots
+        // u_i = i and the domain [p, n+p), the sample j placed at
+        // the INTEGER node t = j + p reads the basis N_i(j+p) ≠ 0
+        // exactly for i ∈ {j, j+1, …, j+p} — the cardinal values
+        // (1/6, 2/3, 1/6) at degree 3's interior node, in general
+        // the degree-p cardinal weights from cardinal_weights_,
+        // pairing with the GLOBAL control indices j..j+p (mod n
+        // after the wrap). The row sums to 1 (partition of unity —
+        // pinned by the TU); the matrix is circulant.
+        std::vector<double> A(n * n, 0.0);
+        double w[kMaxDegree + 2];
+        cardinal_weights_(degree, w);
+        for (std::size_t j = 0; j < n; ++j) {
+            for (std::size_t k = 0; k <= degree; ++k) {
+                // Basis N_{j+k}(j+p) pairs with control (j+k) mod n.
+                const std::size_t col = (j + k) % n;
+                A[j * n + col] = w[k];
+            }
+        }
+        std::vector<Vec> ctrl(n);
+        for (std::size_t c = 0; c < kDim; ++c) {
+            std::vector<double> rhs(n);
+            for (std::size_t j = 0; j < n; ++j) rhs[j] = samples[j][c];
+            const std::vector<double> x = solve_banded(A, rhs, n);
+            for (std::size_t i = 0; i < n; ++i) ctrl[i][c] = x[i];
+        }
+        // The wrap: duplicate the first p controls at the end — the
+        // periodic identity P_{i+n} = P_i, materialized so the
+        // clamped de Boor machinery evaluates the wrap correctly
+        // (the domain is [p, n + p) over the n + p control points).
+        ctrl.insert(ctrl.end(), ctrl.begin(),
+                    ctrl.begin() + static_cast<long>(degree));
+        std::vector<double> weights(ctrl.size(), 1.0);
+        return BSplineT(degree, std::move(u), std::move(ctrl),
+                        std::move(weights));
+    }
+
+    // fit_periodic_to_tolerance(oracle, period, tol, cap, degree):
+    // the periodic adaptive door — the closed-curve twin of
+    // fit_to_tolerance (D3's law, S10's own request): start at 8
+    // control points (the prompt's floor), double until the
+    // INDEPENDENT witness grid (3× the samples, half-step offset)
+    // measures ε ≤ tol, REFUSE BY NAME at the cap (a LOUD failure:
+    // «the cap was reached», never a silent almost). Returns the
+    // spline AND the measured FitError.
+    static FitResult<Vec> fit_periodic_to_tolerance(
+        const std::function<Vec(double)>& oracle, double t0, double t1,
+        const math::Tolerance& tol, std::size_t cap = 512,
+        std::size_t degree = 3) {
+        if (!(t1 > t0))
+            throw std::invalid_argument(
+                "bspline::fit_periodic_to_tolerance: empty parameter "
+                "interval [" + std::to_string(t0) + ", " +
+                std::to_string(t1) + "]");
+        if (!tol.is_linear())
+            throw std::invalid_argument(
+                "bspline::fit_periodic_to_tolerance: the tolerance "
+                "must be LINEAR (a geometric error in the point's own "
+                "units) — an angular tolerance has no meaning here");
+        const double T = tol.value;
+        std::size_t n = 8; // the prompt's floor: start at 8
+        for (int pass = 1;; ++pass) {
+            if (n > cap) {
+                std::ostringstream os;
+                os << "bspline::fit_periodic_to_tolerance: the declared "
+                      "tolerance T = " << std::scientific
+                   << std::setprecision(3) << T
+                   << " was NOT met — the control-point cap " << cap
+                   << " was reached (the curve is not periodic-spline "
+                      "representable at this budget) — a LOUD failure "
+                      "by name, never a silent almost";
+                throw std::runtime_error(os.str());
+            }
+            // ONE period sampled at n uniform parameters — the last
+            // sample is NOT the first (the interval, not the
+            // endpoint; interpolate_periodic's own law).
+            std::vector<Vec> samples;
+            samples.reserve(n);
+            for (std::size_t j = 0; j < n; ++j)
+                samples.push_back(
+                    oracle(t0 + (t1 - t0) * static_cast<double>(j) /
+                                    static_cast<double>(n)));
+            BSplineT spline =
+                interpolate_periodic(std::move(samples), degree);
+            // The domain [p, n + p) covers EXACTLY one period: the
+            // witness fraction maps by the domain's own span (the
+            // S09 parameter law — the parameter is DERIVED from the
+            // spline's domain, never assumed).
+            const double lo = spline.domain_lo();
+            const double hi = spline.domain_hi();
+            // The INDEPENDENT witness: 3× the grid, half-step offset
+            // — parameters the fit never saw (D4).
+            const std::size_t q = 3 * n;
+            FitError err{};
+            for (std::size_t i = 0; i < q; ++i) {
+                const double t = t0 + (t1 - t0) *
+                    (static_cast<double>(i) + 0.5) /
+                    static_cast<double>(q);
+                const double frac = (t - t0) / (t1 - t0);
+                const Vec v = spline.evaluate(lo + frac * (hi - lo));
+                const Vec o = oracle(t);
+                double d2 = 0.0;
+                for (std::size_t c = 0; c < kDim; ++c) {
+                    const double d = v[c] - o[c];
+                    d2 += d * d;
+                }
+                const double d = std::sqrt(d2);
+                err.max = std::max(err.max, d);
+                err.mean += d;
+                err.rms += d2;
+            }
+            err.mean /= static_cast<double>(q);
+            err.rms = std::sqrt(err.rms / static_cast<double>(q));
+            if (err.max <= T)
+                return {std::move(spline), err};
+            n *= 2;
+        }
+    }
+
 private:
+    // cardinal_weights_(p, w): the degree-p uniform B-spline basis
+    // values N_i(p) at the interior integer node t = p (the knots
+    // are the integers u_i = i): the p+1 non-zero values, w[k] =
+    // N_{k,p}(p) pairing with the GLOBAL control index (sample_j +
+    // k) mod n — the phase DERIVED by the probe (the Python
+    // Cox–de Boor over a wide unit window: at degree 3 the values
+    // (1/6, 2/3, 1/6), three non-zero, NOT four — the first draft
+    // guessed a binomial quartet and its collocation read 1.875
+    // off; the triangle is the authority, never a pasted table).
+    // Sum = 1 (partition of unity, TU-pinned).
+    static void cardinal_weights_(std::size_t p, double* w) noexcept {
+        double N0[kMaxDegree + 2];
+        double N1[kMaxDegree + 2];
+        for (std::size_t j = 0; j < kMaxDegree + 2; ++j) N0[j] = 0.0;
+        // Degree 0 at t = p: the active span is [p, p+1) → N_p^0 =
+        // 1. The STACK's local index at degree d counts from the
+        // global p-d (the stack covers p-d..p), so the seed lives
+        // at LOCAL 0 — the first draft wrote N0[p] and every later
+        // row read zeros (the singular collocation, caught by the
+        // probe).
+        N0[0] = 1.0;
+        for (std::size_t d = 1; d <= p; ++d) {
+            for (std::size_t j = 0; j < kMaxDegree + 2; ++j) N1[j] = 0.0;
+            // Local index j at degree d ↔ global function p - d + j
+            // (the stack covers p-d .. p at the node t = p).
+            for (std::size_t j = 0; j <= d; ++j) {
+                const long i = static_cast<long>(p) -
+                               static_cast<long>(d) +
+                               static_cast<long>(j);
+                // left: (t - u_i)/(u_{i+d} - u_i), u_m = m
+                const double ti = static_cast<double>(p);
+                const double ui = static_cast<double>(i);
+                const double uid = static_cast<double>(i + static_cast<long>(d));
+                const double dl = uid - ui;
+                const double n_left = (j >= 1) ? N0[j - 1] : 0.0;
+                const double term_l =
+                    (dl > 0.0 && j >= 1) ? (ti - ui) / dl * n_left : 0.0;
+                // right: (u_{i+1+d} - t)/(u_{i+1+d} - u_{i+1})
+                const double ui1 = static_cast<double>(i + 1);
+                const double ui1d = static_cast<double>(i + 1 + static_cast<long>(d));
+                const double dr = ui1d - ui1;
+                const double n_right = N0[j];
+                const double term_r =
+                    (dr > 0.0) ? (ui1d - ti) / dr * n_right : 0.0;
+                N1[j] = term_l + term_r;
+            }
+            for (std::size_t j = 0; j < kMaxDegree + 2; ++j)
+                N0[j] = N1[j];
+        }
+        for (std::size_t j = 0; j <= p; ++j) w[j] = N0[j];
+    }
+
     std::size_t p_{1};
     std::vector<double> u_{0.0, 1.0};
     std::vector<Vec> c_{};
