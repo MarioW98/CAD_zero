@@ -391,6 +391,41 @@ what those runs verify, day after day:
   untouched (v0.11.0). The tessellator's debit (S08, four live
   seats) stays REGISTERED, its priority below the five steps —
   not consumed here.
+  **Step 2 LANDED 2026-12-27**
+  ([ADR-0050](../adr/0050-intersections-approximated.md), the
+  registered decision EXECUTED — option i → ii; the human review
+  PENDING, never claimed): the oblique plane×cylinder — the pair
+  ADR-0033 left at the wall, «typed in neither domain» — ANSWERS.
+  The EXACT section γ(θ) in closed form (the cylinder's own frame),
+  answered as a periodic cubic BSpline3 at DECLARED error (ε = 1e-7
+  mm, MEASURED on the independent witness grid: F1 9.097e-09, F2
+  2.478e-08, on 515 controls — the doubling ladder from 8), the
+  p-curves periodic BSpline2s in BOTH domains, the provenance
+  approximated(ε) — never laundered as exact. THE SEAM LESSON (the
+  morso's own discovery, on the record): the cylinder's domain has
+  a seam (u is an azimuth) — its p-curve is a GRAPH v(u), and the
+  closed-curve door interpolates through the seam jump and never
+  converges (the measured 5.449, FLAT at every refinement); the
+  graph door fixes the x by construction (the offset DERIVED from
+  the cardinal weights' first moment — the first draft guessed and
+  the witness measured the shift). THE ENUM LAW (the zoo's own
+  catch, pinned in the TU): SsiResult::Kind's integers are part of
+  the answers' identity (the zoo digest hashes them) — the new
+  Spline kind is APPEND-ONLY (OutOfTable stays 7); the first draft
+  inserted it in the middle and the pinned digest 0x6d4ae0b321409188
+  broke — the suite caught it, the derivation cured it. The
+  binary acceptance (`test_s10_oblique.cpp`): A1 the curve answered
+  (both placements), A2 the double membership 6.0e-14/6.4e-14 mm
+  (F1) and 5.7e-14/7.1e-14 (F2) on 64 samples, A3 the declared ε ≤
+  1e-7 with the independent 1024-point witness (5.118e-09 measured
+  F1), A4 the p-curves coherent ~2e-13, A5 the suite WHOLE green
+  (1117/1117, 865588 assertions), A6 the by-name refusal GONE from
+  the table's dispatch (the census pin keeps the exact classes'
+  wall honest), A7 the cap a LOUD named failure. NO-BUMP: the
+  format untouched; pcurve.hpp untouched (frozen — the spline
+  p-curves live in the SSI answer). The step-3 corpus baseline
+  measures THIS behavior: the oblique class answered, the quartic
+  classes still the wall.
 - The sketcher's constraint solver's whole arc is LANDED (the
   register's record lives in the Phase G row below): m2 the solver,
   m3 the workbench, m4 the persistence — nothing of the line remains

@@ -221,13 +221,19 @@ struct SsiResult {
         TangentLine, // the double line (cylinder×cylinder d=2r)
         Coincident,  // the co-radial degenerate (equal spheres; coaxial equal
                      // cylinders) — the dedup rule's trigger, reported
+        OutOfTable,  // THE WALL: the refusal record (message carries all)
         // S10, ADR-0050 (i → ii): the DECLARED-ERROR answer — one
         // approximated 3D curve (Kind::Spline in `curves`) with its
         // spline p-curves in BOTH domains. The provenance carries
         // the measured ε (approximated(ε), never laundered as
         // exact); the message declares the measured maximum error.
-        Spline,
-        OutOfTable   // THE WALL: the refusal record (message carries all)
+        // APPEND-ONLY, BY DERIVATION: the zoo's digest hashes the
+        // kind's INTEGER (the pinned 0x6d4ae0b321409188 reads
+        // OutOfTable as 7); an insertion before it would renumber
+        // every refusal and break the pin — the new kind takes the
+        // NEXT value, 8, and the old ones do not move (the ABI
+        // lesson the format's own doors taught).
+        Spline       // = 8, appended 2026-12-27 (S10)
     };
 
     Kind kind{Kind::OutOfTable};

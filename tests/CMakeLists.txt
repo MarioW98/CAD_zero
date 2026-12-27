@@ -94,6 +94,7 @@ set(CAD_0_TEST_SOURCES
     unit/brep/test_k1_m11_sphere.cpp
     unit/brep/test_k1_m12_voices.cpp
     unit/brep/test_s09_bspline.cpp
+    unit/brep/test_s10_oblique.cpp
     main.cpp
 )
 

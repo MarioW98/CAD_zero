@@ -794,8 +794,13 @@ TEST_CASE("G2-U1 the extrude wall (axis Z): the same entry, the sphere re-framed
 // the provenance gate
 // ===========================================================================
 TEST_CASE("G2-U1 the wall: landed pairs, no-writer families, the fillet's registration, the provenance gate") {
-    // plane×cylinder: landed in the exact subtract's own entry (G1
-    // unit 4); the general dispatch arrives with the booleans.
+    // plane×cylinder PARALLEL (S10, ADR-0050's boundary): the box's
+    // +X face is parallel to the Y cylinder's axis (|d̂·n| = 0) — the
+    // EXACT line-pair class, the subtract's own landed entry; the
+    // table's general dispatch for the exact classes arrives with
+    // the booleans. The OBLIQUE class ANSWERS since S10 — its own
+    // TU (test_s10_oblique.cpp) pins the answer; this pin keeps the
+    // exact classes' wall honest (the refusal names both).
     {
         const auto box = CAD_0::brep::make_box({1.0f, 2.0f, 3.0f});
         const auto cyl = CAD_0::brep::make_cylinder(1.0f, 2.0f);
@@ -803,7 +808,7 @@ TEST_CASE("G2-U1 the wall: landed pairs, no-writer families, the fillet's regist
             *box, box_posx_face(*box), *cyl, face_of_family(*cyl, "cylinder"),
             kTol);
         CHECK(r.kind == SsiResult::Kind::OutOfTable);
-        CHECK(r.message.find("landed") != std::string::npos);
+        CHECK(r.message.find("parallel") != std::string::npos);
         CHECK(r.message.find("subtract") != std::string::npos);
     }
     // plane×plane: Phase D's own class (the convex polygon booleans).
