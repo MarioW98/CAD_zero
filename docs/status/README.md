@@ -451,9 +451,12 @@ what those runs verify, day after day:
   PLACEMENT GAPS (316 cylinders on oblique axes, 128 cones on axis Z,
   the rest cones/tori off their classes' axes — recorded by name, not
   patched: zero diff in core/), 394 toroidal rows (the fillet unit's),
-  138 cylinder×sphere (the Viviani class, the axis-X placement), 98
-  cylinder×cylinder (the quartic classes, unequal radii), 92 cone
-  pairs, 76 non-kernel surfaces. The 11 FAILs are all CTC-04 edges
+  98 cylinder×cylinder (the quartic classes, unequal radii, the
+  axis-X placement), 92 cone pairs, 76 non-kernel surfaces, 69
+  cylinder×sphere (the axis-X cylinder placement, which the table's
+  reader does not visit — the corpus holds no non-coaxial pair; the
+  families partition the 4,764: the report's rows are the authority).
+  The 11 FAILs are all CTC-04 edges
   the writing system stored as B-splines with a residual of
   2.5e-6–1.3e-5 mm — the oracle's noise, not the kernel's. The
   suite asserts that the committed report

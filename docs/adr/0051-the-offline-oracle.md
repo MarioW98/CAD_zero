@@ -84,15 +84,18 @@ The decisions the execution took, declared:
   ADR-0014), never that the rate is a given number. A kernel change
   that moves a verdict turns the TU red until a new baseline version
   is written — the rate is a product datum.
-- The map, for the review to prioritize (v1, 4,956 pairs): REJECT
-  96.13 % — the largest rows: 2,238 cylinder×plane ⊥/∥ (owner: the
-  exact subtract), 1,333 plane×plane (owner: the polygon booleans),
-  464 API placement gaps (316 cylinders on oblique axes, 128 cones on
-  axis Z, …), 394 toroidal rows (owner: the fillet unit), 138
-  cylinder×sphere (the non-coaxial Viviani class, the axis-X
-  placement), 98 cylinder×cylinder (the quartic classes, unequal
-  radii, the axis-X placement), 92 cone pairs, 76 non-kernel surfaces;
-  the table ANSWERS 192 pairs (3.87 %) and 181 of them PASS (140
+- The map, for the review to prioritize (v1, 4,956 pairs; the
+  families below partition the 4,764 REJECTs — the report's rows are
+  the authority): REJECT 96.13 % — the largest rows: 2,238
+  cylinder×plane ⊥/∥ (owner: the exact subtract), 1,333 plane×plane
+  (owner: the polygon booleans), 464 API placement gaps (316
+  cylinders on oblique axes, 128 cones on axis Z, …), 394 toroidal
+  rows (owner: the fillet unit), 98 cylinder×cylinder (the quartic
+  classes, unequal radii, the axis-X placement), 92 cone pairs, 76
+  non-kernel surfaces, 69 cylinder×sphere (the axis-X cylinder
+  placement, which the table's reader does not visit — the corpus
+  holds no non-coaxial pair); the table ANSWERS 192 pairs (3.87 %)
+  and 181 of them PASS (140
   cylinder×sphere tangent circles, 26 plane×cone ⊥ axis, 13 oblique
   plane×cylinder splines, 2 plane×sphere); the 11 FAILs all sit on
   CTC-04's inexact B-spline edges (residual 2.5e-6–1.3e-5 mm, beyond
@@ -100,5 +103,11 @@ The decisions the execution took, declared:
 - The API's placement gaps are now numbers: a cylinder on an oblique
   axis, a cone on any axis but +Y, a torus off Y/Z. What to do about
   them is the review's decision, not this step's.
+- The parts carry CRLF line endings, as the NIST archive wrote them:
+  a patch that carries them must be applied with `git am --keep-cr`
+  (or `am.keepcr`), because git strips the CRs from a patch body by
+  default — the first landing lost them on all three CI columns, and
+  the suite's sha256 check was the guard that said so. A patch may
+  instead carry the parts as binary diffs, which no CR rule touches.
 - NO-BUMP: the format untouched (v0.11.0); `core/` untouched;
   `pcurve.hpp` untouched (frozen).
