@@ -95,6 +95,9 @@ set(CAD_0_TEST_SOURCES
     unit/brep/test_k1_m12_voices.cpp
     unit/brep/test_s09_bspline.cpp
     unit/brep/test_s10_oblique.cpp
+    # S11 (ADR-0051): the real STEP corpus baseline — offline, on the
+    # committed oracle dumps of tests/corpus/ (never OCCT in the build).
+    unit/corpus/test_s11_corpus_baseline.cpp
     main.cpp
 )
 

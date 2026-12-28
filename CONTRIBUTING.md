@@ -67,6 +67,14 @@ Format: `NNNN-short-slug.md` (4-digit zero-padded, kebab-case).
   via `scripts/run_python_bindings_suite.py`): in the sanitizer build
   it runs with the ASan runtime preloaded — the most exposed surface
   under the strongest instrumentation.
+- The real STEP corpus of the refusal-rate baseline (S11,
+  [ADR-0051](docs/adr/0051-the-offline-oracle.md)) lives under
+  `tests/corpus/`: the NIST parts (`step/`, public domain, the
+  manifest with the per-file license and sha256), the oracle dumps
+  (`oracle/`, data written by `scripts/occt_oracle/oracle.py` — OCCT
+  on the developer's machine, never in the build or in CI) and the
+  baseline report (`report/`), which the harness TU writes
+  (`scripts/s11_baseline.sh`) and then reads back.
 
 A PR is not mergeable until `ctest` passes on the Linux CI matrix (the
 GCC and Clang columns of `.github/workflows/ci-linux.yml`). Windows is
@@ -115,7 +123,9 @@ universal convention pins it to the root**.
   `.editorconfig`, `.gitignore`). A root file needs a universal
   convention to justify itself — nothing else grows there.
 - **`scripts/` is tooling, never the register**: checkers, launchers,
-  the build helper, the suite runner. The generator is tooling; the
+  the build helper, the suite runner, the offline oracle of the STEP
+  corpus (`scripts/occt_oracle/` — an instrument, never a dependency:
+  nothing in the build or in CI references it). The generator is tooling; the
   artifact it generates is register — two houses, never confused
   (`scripts/record_demo.py` vs `CHANGELOG.md`).
 - **`third_party/` is vendored source**: pinned in the tree with a

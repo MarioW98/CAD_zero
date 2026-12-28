@@ -343,7 +343,9 @@ what those runs verify, day after day:
 - **Patterns** (rectangular / circular feature arrays) — not
   started.
 - **STEP** import/export — Phase H ([ADR-0010](../adr/0010-step-scope-mvp.md)),
-  planned.
+  planned (the real STEP corpus and its refusal-rate baseline exist
+  since S11 — [ADR-0051](../adr/0051-the-offline-oracle.md); the reader
+  does not: CAD_0 reads the oracle's dumps, not a STEP file).
 - **G3 free surfaces** — declared as the ladder's third rung
   ([ADR-0031](../adr/0031-exact-brep-kernel.md)), not started.
 - **THE IMPOSED FRAME** (2026-12-27, the commitente's critique on
@@ -426,6 +428,40 @@ what those runs verify, day after day:
   p-curves live in the SSI answer). The step-3 corpus baseline
   measures THIS behavior: the oblique class answered, the quartic
   classes still the wall.
+  **Step 3 MEASURED 2026-12-28**
+  ([ADR-0051](../adr/0051-the-offline-oracle.md), the refusal-rate
+  baseline REGISTERED — AI-draft, the human review PENDING on the
+  corpus and on the numbers; nothing is decided here): the real STEP
+  corpus is the NIST MBE PMI test cases (public domain, byte-identical
+  to the NIST archive, sha256 per file in the manifest) — 12 parts,
+  4,956 adjacent surface pairs over 5,542 shared edges; OCCT 7.8.1 is
+  the OFFLINE oracle, a developer's instrument never linked, vendored,
+  built or run in CI (the dumps are data: surfaces typed in the
+  kernel's vocabulary, the STEP edge curves as OCCT reads them, units
+  normalized to mm — FTC-07 declares centimetres — the oracle's own
+  residual on the record). The harness
+  (`test_s11_corpus_baseline.cpp`, a member of the suite, offline,
+  deterministic, crash-guarded) presents each pair through the public
+  classes and gives it ONE trinary verdict — PASS within the 1e-7 mm
+  band / REJECT by name / FAIL. **The baseline v1**:
+  PASS 181 (3.65 %), REJECT 4,764 (96.13 %), FAIL 11 (0.22 %); the
+  table ANSWERS 192 pairs (3.87 %). The refusal map, for the review
+  to prioritize: 2,238 cylinder×plane ⊥/∥ (the exact subtract's
+  classes), 1,333 plane×plane (the polygon booleans'), 464 API
+  PLACEMENT GAPS (316 cylinders on oblique axes, 128 cones on axis Z,
+  the rest cones/tori off their classes' axes — recorded by name, not
+  patched: zero diff in core/), 394 toroidal rows (the fillet unit's),
+  138 cylinder×sphere (the Viviani class, the axis-X placement), 98
+  cylinder×cylinder (the quartic classes, unequal radii), 92 cone
+  pairs, 76 non-kernel surfaces. The 11 FAILs are all CTC-04 edges
+  the writing system stored as B-splines with a residual of
+  2.5e-6–1.3e-5 mm — the oracle's noise, not the kernel's. The
+  suite asserts that the committed report
+  (`tests/corpus/report/baseline_v1.md`) is the one the current
+  kernel produces, twice identically — never that the rate is X.
+  NO-BUMP: the format untouched; core/ untouched; pcurve.hpp
+  untouched. Step 4 (the AP203 writer/reader) does not open before
+  the review signs the corpus and the baseline.
 - The sketcher's constraint solver's whole arc is LANDED (the
   register's record lives in the Phase G row below): m2 the solver,
   m3 the workbench, m4 the persistence — nothing of the line remains
