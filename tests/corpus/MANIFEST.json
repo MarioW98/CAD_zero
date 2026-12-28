@@ -1,0 +1,193 @@
+{
+  "corpus_version": 1,
+  "kernel_units": "mm",
+  "oracle": "OCCT, offline, through scripts/occt_oracle/oracle.py \u2014 never linked, vendored, built or run in CI",
+  "admission_rule": "A part of the NIST MBE PMI test cases enters the committed corpus when it is a distinct real part, byte-identical to the archive's file, and its oracle dump is <= 1 MB (the non-conic edge samples are the dump's mass); the parts above the budget are listed in 'deferred' with the measured size, regenerable on demand with the same tool.",
+  "parts": [
+    {
+      "id": "nist_ctc_01_asme1_rd",
+      "title": "NIST CTC-01 (Combined Test Case 01), AP203 geometry only",
+      "step_file": "step/nist_ctc_01_asme1_rd.stp",
+      "schema": "AP203_CONFIGURATION_CONTROLLED_3D_DESIGN_OF_MECHANICAL_PARTS_AND_ASSEMBLIES_MIM_LF",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "AP203 geometry only/nist_ctc_01_asme1_rd.stp",
+      "sha256": "e081d518484d5c708c6729353237f94a7d97da2b74a10d60d4c0d146d67a5855",
+      "dump_file": "oracle/nist_ctc_01_asme1_rd.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_ctc_03_asme1_rc",
+      "title": "NIST CTC-03 (Combined Test Case 03), AP203 geometry only",
+      "step_file": "step/nist_ctc_03_asme1_rc.stp",
+      "schema": "AP203_CONFIGURATION_CONTROLLED_3D_DESIGN_OF_MECHANICAL_PARTS_AND_ASSEMBLIES_MIM_LF",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "AP203 geometry only/nist_ctc_03_asme1_rc.stp",
+      "sha256": "95a775b1acdbc34de11319cb83b4cf6c6fdd7de8cbfc4af2d0afe5d3565cfdf8",
+      "dump_file": "oracle/nist_ctc_03_asme1_rc.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_ctc_04_asme1_rd",
+      "title": "NIST CTC-04 (Combined Test Case 04), AP203 geometry only",
+      "step_file": "step/nist_ctc_04_asme1_rd.stp",
+      "schema": "AP203_CONFIGURATION_CONTROLLED_3D_DESIGN_OF_MECHANICAL_PARTS_AND_ASSEMBLIES_MIM_LF",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "AP203 geometry only/nist_ctc_04_asme1_rd.stp",
+      "sha256": "cdb59a085a3364941b881f96b511265a7cb5f6e94180c4426bdc3025481f405a",
+      "dump_file": "oracle/nist_ctc_04_asme1_rd.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_ftc_06_asme1_rd",
+      "title": "NIST FTC-06 (Fully-Toleranced Test Case 06), AP203 geometry only",
+      "step_file": "step/nist_ftc_06_asme1_rd.stp",
+      "schema": "AP203_CONFIGURATION_CONTROLLED_3D_DESIGN_OF_MECHANICAL_PARTS_AND_ASSEMBLIES_MIM_LF",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "AP203 geometry only/nist_ftc_06_asme1_rd.stp",
+      "sha256": "5e30f0903f9470c14a98e70395ca005fe90bcd3fb704c381a80a69958838f169",
+      "dump_file": "oracle/nist_ftc_06_asme1_rd.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_ftc_07_asme1_rd",
+      "title": "NIST FTC-07 (Fully-Toleranced Test Case 07), AP203 geometry only",
+      "step_file": "step/nist_ftc_07_asme1_rd.stp",
+      "schema": "CONFIG_CONTROL_DESIGN",
+      "units_original": "CENTI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "AP203 geometry only/nist_ftc_07_asme1_rd.stp",
+      "sha256": "a0bc551656780b26d7a0ee1beedbc07d43f41efa092f74f3c2d8383417f04481",
+      "dump_file": "oracle/nist_ftc_07_asme1_rd.json",
+      "units_factor_to_mm": 10
+    },
+    {
+      "id": "nist_ftc_08_asme1_rc",
+      "title": "NIST FTC-08 (Fully-Toleranced Test Case 08), AP203 geometry only",
+      "step_file": "step/nist_ftc_08_asme1_rc.stp",
+      "schema": "AP203_CONFIGURATION_CONTROLLED_3D_DESIGN_OF_MECHANICAL_PARTS_AND_ASSEMBLIES_MIM_LF",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "AP203 geometry only/nist_ftc_08_asme1_rc.stp",
+      "sha256": "4b7011b0b86cf6301058aa954b76a9587d23478b6dee2660f4a80caf0dfe8b73",
+      "dump_file": "oracle/nist_ftc_08_asme1_rc.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_ftc_09_asme1_rd",
+      "title": "NIST FTC-09 (Fully-Toleranced Test Case 09), AP203 geometry only",
+      "step_file": "step/nist_ftc_09_asme1_rd.stp",
+      "schema": "AP203_CONFIGURATION_CONTROLLED_3D_DESIGN_OF_MECHANICAL_PARTS_AND_ASSEMBLIES_MIM_LF",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "AP203 geometry only/nist_ftc_09_asme1_rd.stp",
+      "sha256": "e29c09bd2d454601ff1a0d77c4c4ffaf2ed78eee71031ce49f7b7bb5a6d1d4e8",
+      "dump_file": "oracle/nist_ftc_09_asme1_rd.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_ftc_10_asme1_rb",
+      "title": "NIST FTC-10 (Fully-Toleranced Test Case 10), AP203 geometry only",
+      "step_file": "step/nist_ftc_10_asme1_rb.stp",
+      "schema": "CONFIG_CONTROL_DESIGN",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "AP203 geometry only/nist_ftc_10_asme1_rb.stp",
+      "sha256": "2bd726f9fe86aeb96ab517ce876e5696e7951310df5c4fbca36276d65879067b",
+      "dump_file": "oracle/nist_ftc_10_asme1_rb.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_ftc_11_asme1_rb",
+      "title": "NIST FTC-11 (Fully-Toleranced Test Case 11), AP203 geometry only",
+      "step_file": "step/nist_ftc_11_asme1_rb.stp",
+      "schema": "CONFIG_CONTROL_DESIGN",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "AP203 geometry only/nist_ftc_11_asme1_rb.stp",
+      "sha256": "a5abfea460499dc31bc812aca68917948a117565fea4f5a080e36eb32f39650d",
+      "dump_file": "oracle/nist_ftc_11_asme1_rb.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_stc_06_asme1_ap242-e3",
+      "title": "NIST STC-06 (Simplified Test Case 06), AP242 edition 3",
+      "step_file": "step/nist_stc_06_asme1_ap242-e3.stp",
+      "schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "nist_stc_06_asme1_ap242-e3.stp",
+      "sha256": "71777c28da76da0e8a667e4cbe792d5f72c09b5c56440c9744d3d50ca96ecc8d",
+      "dump_file": "oracle/nist_stc_06_asme1_ap242-e3.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_stc_08_asme1_ap242-e3",
+      "title": "NIST STC-08 (Simplified Test Case 08), AP242 edition 3",
+      "step_file": "step/nist_stc_08_asme1_ap242-e3.stp",
+      "schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "nist_stc_08_asme1_ap242-e3.stp",
+      "sha256": "64f24b914910ce8e20c9e4bd59637b4fd155715c7c7b51689466534ed7db1442",
+      "dump_file": "oracle/nist_stc_08_asme1_ap242-e3.json",
+      "units_factor_to_mm": 1
+    },
+    {
+      "id": "nist_stc_09_asme1_ap242-e4",
+      "title": "NIST STC-09 (Simplified Test Case 09), AP242 edition 4",
+      "step_file": "step/nist_stc_09_asme1_ap242-e4.stp",
+      "schema": "AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF",
+      "units_original": "MILLI.METRE",
+      "license": "public domain (NIST, US Government work)",
+      "license_evidence": "https://www.nist.gov/ctl/smart-connected-systems-division/smart-connected-manufacturing-systems-group/mbe-pmi-0 'The test cases, CAD models, and STEP files can be used without any restrictions.'",
+      "source_url": "https://github.com/usnistgov/SFA/raw/67d4a82ead56166f0e5a8de6dadafc1c2e5b9111/Release/NIST-PMI-STEP-Files.zip",
+      "source_archive_path": "nist_stc_09_asme1_ap242-e4.stp",
+      "sha256": "41026b1f0d81830c6092b5147e0e084d2fa163169161c31af4ce06493d3c7d33",
+      "dump_file": "oracle/nist_stc_09_asme1_ap242-e4.json",
+      "units_factor_to_mm": 1
+    }
+  ],
+  "deferred": [
+    {
+      "id": "nist_ctc_02_asme1_rc",
+      "reason": "oracle dump 4125 KB > 1 MB budget",
+      "source_archive_path": "AP203 geometry only/nist_ctc_02_asme1_rc.stp"
+    },
+    {
+      "id": "nist_ctc_05_asme1_rd",
+      "reason": "oracle dump 1436 KB > 1 MB budget",
+      "source_archive_path": "AP203 geometry only/nist_ctc_05_asme1_rd.stp"
+    },
+    {
+      "id": "nist_stc_07_asme1_ap242-e3",
+      "reason": "oracle dump 5727 KB > 1 MB budget",
+      "source_archive_path": "nist_stc_07_asme1_ap242-e3.stp"
+    }
+  ]
+}
