@@ -1,0 +1,209 @@
+{
+  "dump_version": 1,
+  "part_id": "nist_ftc_11_asme1_rb",
+  "occt_version": "7.8.1",
+  "oracle_runtime": "cadquery-ocp 7.8.1.1.post1 (OCP)",
+  "units_original": "MILLI.METRE",
+  "units_factor_to_mm": 1,
+  "units": "mm",
+  "quantum": 1e-12,
+  "sample_count": 513,
+  "residual_sample_count": 33,
+  "counts": {
+    "faces": 6,
+    "edges": 24,
+    "edges_shared_by_two_faces": 12,
+    "edges_nonmanifold": 0,
+    "edges_free": 0,
+    "edges_degenerated": 0,
+    "edges_without_curve": 0,
+    "face_pairs_same_surface": 0,
+    "surfaces_kernel_typed": 6,
+    "surfaces_not_kernel_typed": 0,
+    "surface_pairs": 8,
+    "curves_parametric": 8,
+    "curves_sampled": 0
+  },
+  "surfaces": [
+    {
+      "id": 0,
+      "kind": "cylinder",
+      "origin": [0, 0, -0.75],
+      "axis": [0, 0, 1],
+      "radius": 16
+    },
+    {
+      "id": 1,
+      "kind": "cylinder",
+      "origin": [0, 0, -0.75],
+      "axis": [0, 0, 1],
+      "radius": 31.5
+    },
+    {
+      "id": 2,
+      "kind": "plane",
+      "origin": [0, -23.75, -1.5],
+      "normal": [0, 0, -1]
+    },
+    {
+      "id": 3,
+      "kind": "plane",
+      "origin": [0, 0, 0.425],
+      "normal": [0, 0, 1]
+    },
+    {
+      "id": 4,
+      "kind": "torus",
+      "origin": [0, 0, 0],
+      "axis": [0, 0, 1],
+      "major_radius": 17.5,
+      "minor_radius": 1.5
+    },
+    {
+      "id": 5,
+      "kind": "torus",
+      "origin": [0, 0, 0],
+      "axis": [0, 0, 1],
+      "major_radius": 30,
+      "minor_radius": 1.5
+    }
+  ],
+  "face_pairs": [
+    {
+      "surface_a": 0,
+      "surface_b": 2,
+      "edge_tolerance": 1e-07,
+      "on_surface_residual": 6e-15,
+      "oracle_curve": {
+        "kind": "circle",
+        "curve_type": "circle",
+        "range": [0, 6.28318530718],
+        "location": [0, 0, -1.5],
+        "axis": [0, 0, 1],
+        "x_dir": [0, -1, 0],
+        "radius": 16,
+        "witness": [[0, -16, -1.5], [0, 16, -1.5], [0, -16, -1.5]]
+      },
+      "bbox": [[-16, -16, -1.5], [16, 16, -1.5]]
+    },
+    {
+      "surface_a": 0,
+      "surface_b": 4,
+      "edge_tolerance": 1e-07,
+      "on_surface_residual": 1e-14,
+      "oracle_curve": {
+        "kind": "circle",
+        "curve_type": "circle",
+        "range": [0, 6.28318530718],
+        "location": [0, 0, 0],
+        "axis": [0, 0, 1],
+        "x_dir": [0, -1, 0],
+        "radius": 16,
+        "witness": [[0, -16, 0], [0, 16, 0], [0, -16, 0]]
+      },
+      "bbox": [[-16, -16, 0], [16, 16, 0]]
+    },
+    {
+      "surface_a": 1,
+      "surface_b": 2,
+      "edge_tolerance": 1e-07,
+      "on_surface_residual": 1.3e-14,
+      "oracle_curve": {
+        "kind": "circle",
+        "curve_type": "circle",
+        "range": [0, 6.28318530718],
+        "location": [0, 0, -1.5],
+        "axis": [0, 0, 1],
+        "x_dir": [0, -1, 0],
+        "radius": 31.5,
+        "witness": [[0, -31.5, -1.5], [0, 31.5, -1.5], [0, -31.5, -1.5]]
+      },
+      "bbox": [[-31.5, -31.5, -1.5], [31.5, 31.5, -1.5]]
+    },
+    {
+      "surface_a": 1,
+      "surface_b": 5,
+      "edge_tolerance": 1e-07,
+      "on_surface_residual": 2.5e-14,
+      "oracle_curve": {
+        "kind": "circle",
+        "curve_type": "circle",
+        "range": [0, 6.28318530718],
+        "location": [0, 0, 0],
+        "axis": [0, 0, 1],
+        "x_dir": [0, -1, 0],
+        "radius": 31.5,
+        "witness": [[0, -31.5, 0], [0, 31.5, 0], [0, -31.5, 0]]
+      },
+      "bbox": [[-31.5, -31.5, 0], [31.5, 31.5, 0]]
+    },
+    {
+      "surface_a": 3,
+      "surface_b": 4,
+      "edge_tolerance": 1e-07,
+      "on_surface_residual": 1.6e-14,
+      "oracle_curve": {
+        "kind": "circle",
+        "curve_type": "circle",
+        "range": [3.14159265359, 4.712388980385],
+        "location": [0, 0, 0.425],
+        "axis": [0, 0, 1],
+        "x_dir": [1, 0, 0],
+        "radius": 18.938532238082,
+        "witness": [[-18.938532238082, 0, 0.425], [-13.391564571268, -13.391564571268, 0.425], [0, -18.938532238082, 0.425]]
+      },
+      "bbox": [[-18.938532238082, -18.938532238082, 0.425], [0, 0, 0.425]]
+    },
+    {
+      "surface_a": 3,
+      "surface_b": 4,
+      "edge_tolerance": 1e-07,
+      "on_surface_residual": 7e-15,
+      "oracle_curve": {
+        "kind": "circle",
+        "curve_type": "circle",
+        "range": [4.712388980385, 9.424777960769],
+        "location": [0, 0, 0.425],
+        "axis": [0, 0, 1],
+        "x_dir": [1, 0, 0],
+        "radius": 18.938532238082,
+        "witness": [[0, -18.938532238082, 0.425], [13.391564571268, 13.391564571268, 0.425], [-18.938532238082, 0, 0.425]]
+      },
+      "bbox": [[-18.938532238082, -18.938532238082, 0.425], [18.938443109743, 18.938443109743, 0.425]]
+    },
+    {
+      "surface_a": 3,
+      "surface_b": 5,
+      "edge_tolerance": 1e-07,
+      "on_surface_residual": 1.6e-14,
+      "oracle_curve": {
+        "kind": "circle",
+        "curve_type": "circle",
+        "range": [3.14159265359, 7.853981633974],
+        "location": [0, 0, 0.425],
+        "axis": [0, 0, -1],
+        "x_dir": [1, 0, 0],
+        "radius": 28.561467761918,
+        "witness": [[-28.561467761918, 0, 0.425], [20.196007535093, 20.196007535093, 0.425], [0, -28.561467761918, 0.425]]
+      },
+      "bbox": [[-28.561467761918, -28.561467761918, 0.425], [28.561333346212, 28.561333346212, 0.425]]
+    },
+    {
+      "surface_a": 3,
+      "surface_b": 5,
+      "edge_tolerance": 1e-07,
+      "on_surface_residual": 2.1e-14,
+      "oracle_curve": {
+        "kind": "circle",
+        "curve_type": "circle",
+        "range": [1.570796326795, 3.14159265359],
+        "location": [0, 0, 0.425],
+        "axis": [0, 0, -1],
+        "x_dir": [1, 0, 0],
+        "radius": 28.561467761918,
+        "witness": [[0, -28.561467761918, 0.425], [-20.196007535093, -20.196007535093, 0.425], [-28.561467761918, 0, 0.425]]
+      },
+      "bbox": [[-28.561467761918, -28.561467761918, 0.425], [0, 0, 0.425]]
+    }
+  ]
+}
