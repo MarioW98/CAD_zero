@@ -117,24 +117,31 @@ struct Bbox2f {
 // bit of each entity is EXPLICIT recipe data — the kernel derives the
 // field from it and then certifies the composed result (the certificate
 // catches a wrong orientation loudly; it never guesses one).
+//
+// THE STORAGE IS DOUBLE (S13): the recipe's parameters — points,
+// radii, angles — are the exact world's numbers (H1, ADR-0034), stored
+// losslessly by the solver (sketch_solver.hpp) and serialized as
+// written. The 2D FIELDS below (Halfplane2D, Disc2D) stay the SDF
+// world's float classes (ADR-0030 D3): the recipe enters them through
+// the declared demotion to_field()/field_radius(), the one direction.
 
 struct SketchSegment {
-    math::Vec2f a{}, b{};
+    math::Vec2d a{}, b{};
     bool interior_left{}; // the profile interior is on the LEFT of a->b
 };
 
 struct SketchCircle {
-    math::Vec2f center{};
-    float radius{};
+    math::Vec2d center{};
+    double radius{};
     bool hole{};          // false: region = disc; true: region = complement
 };
 
 struct SketchArc {
-    math::Vec2f center{};
-    float radius{};
+    math::Vec2d center{};
+    double radius{};
     bool hole{};          // false: convex fillet (disc); true: concave notch (complement)
-    float start_angle{};  // radians, CCW start of the active span
-    float sweep{};        // radians, CCW, in (0, 2π) — validated by the entity set
+    double start_angle{}; // radians, CCW start of the active span
+    double sweep{};       // radians, CCW, in (0, 2π) — validated by the entity set
 };
 
 // The typed entity of a chain (ADR-0030 D2: an ordered chain of typed
@@ -147,20 +154,20 @@ struct SketchEntity {
     SketchArc arc{};
 };
 
-inline SketchEntity sketch_segment(math::Vec2f a, math::Vec2f b, bool interior_left) {
+inline SketchEntity sketch_segment(math::Vec2d a, math::Vec2d b, bool interior_left) {
     SketchEntity e;
     e.kind = SketchEntity::Kind::Segment;
     e.segment = SketchSegment{a, b, interior_left};
     return e;
 }
-inline SketchEntity sketch_circle(math::Vec2f center, float radius, bool hole) {
+inline SketchEntity sketch_circle(math::Vec2d center, double radius, bool hole) {
     SketchEntity e;
     e.kind = SketchEntity::Kind::Circle;
     e.circle = SketchCircle{center, radius, hole};
     return e;
 }
-inline SketchEntity sketch_arc(math::Vec2f center, float radius, bool hole,
-                               float start_angle, float sweep) {
+inline SketchEntity sketch_arc(math::Vec2d center, double radius, bool hole,
+                               double start_angle, double sweep) {
     SketchEntity e;
     e.kind = SketchEntity::Kind::Arc;
     e.arc = SketchArc{center, radius, hole, start_angle, sweep};
@@ -171,15 +178,23 @@ inline SketchEntity sketch_arc(math::Vec2f center, float radius, bool hole,
 // stored: the recipe owns (center, radius, start_angle, sweep) and the
 // joints are derived — a 1-ulp libm difference lands inside the joint
 // coincidence tolerance, never on the other side of a check.
-inline math::Vec2f arc_start_point(const SketchArc& a) noexcept {
-    return a.center + math::Vec2f{a.radius * std::cos(a.start_angle),
+inline math::Vec2d arc_start_point(const SketchArc& a) noexcept {
+    return a.center + math::Vec2d{a.radius * std::cos(a.start_angle),
                                    a.radius * std::sin(a.start_angle)};
 }
-inline math::Vec2f arc_end_point(const SketchArc& a) noexcept {
-    const float end_angle = a.start_angle + a.sweep;
-    return a.center + math::Vec2f{a.radius * std::cos(end_angle),
+inline math::Vec2d arc_end_point(const SketchArc& a) noexcept {
+    const double end_angle = a.start_angle + a.sweep;
+    return a.center + math::Vec2d{a.radius * std::cos(end_angle),
                                    a.radius * std::sin(end_angle)};
 }
+
+// The SDF boundary's declared demotion (S13): the recipe's double enters
+// the 2D fields' float class here and only here — the display/mesh
+// world's one direction (H1), stated at its site.
+inline math::Vec2f to_field(const math::Vec2d& p) noexcept {
+    return math::Vec2f{static_cast<float>(p.x), static_cast<float>(p.y)};
+}
+inline float to_field(double v) noexcept { return static_cast<float>(v); }
 
 // --- Halfplane2D (segment) ---------------------------------------------
 //

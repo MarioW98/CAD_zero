@@ -89,12 +89,12 @@ double seg_len(const SketchSegment& s) {
 // leaves unspecified at aggregate initialization, identical across two
 // constructions only by luck (GCC's stack reuse masked it; CLANG's
 // did not — the two-compiler discipline's own catch). The determinism
-// contract covers the VALUES the recipe serializes (the floats and
-// the orientation bits), and THAT is what is compared, field for
-// field, byte for byte.
+// contract covers the VALUES the recipe serializes (the doubles since
+// S13 — the floats before — and the orientation bits), and THAT is what
+// is compared, field for field, byte for byte.
 bool entity_value_identical(const SketchEntity& a, const SketchEntity& b) {
     if (a.kind != b.kind) return false;
-    const auto f32_same = [](float x, float y) { return std::memcmp(&x, &y, 4) == 0; };
+    const auto f32_same = [](double x, double y) { return std::memcmp(&x, &y, 8) == 0; };
     switch (a.kind) {
     case SketchEntity::Kind::Segment:
         return f32_same(a.segment.a.x, b.segment.a.x) &&

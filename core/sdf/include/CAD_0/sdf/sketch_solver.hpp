@@ -53,10 +53,11 @@
 //     BOUNDED (the damped least-squares closest approach, never a
 //     diverged number), the honest diagnosis. MAI un crash.
 //   * sketch_degenerate — at the VERIFICATION: the solved values are
-//     stored to the recipe's float32 (the store IS the quantizer,
-//     ADR-0014's rule) and re-read, and the kernel's own
+//     stored to the recipe (double since S13 — the store IS the
+//     quantizer, ADR-0014's rule) and re-read, and the kernel's own
 //     construction checks (the constructors ARE the checks,
-//     sketch_profile.hpp) run on the STORED BYTES: the
+//     sketch_profile.hpp — the 2D fields' float class, the
+//     materialization's own view) run on the STORED BYTES: the
 //     zero-length segment, the closed arc, the non-positive radius
 //     refuse with the kernel's own words VERBATIM — and the refusal
 //     PRECEDES the write (the recipe is untouched).
@@ -66,13 +67,16 @@
 // ε_solve^ang = kParallelAngleTol, RE-HOMED from the sketch kernel's
 // own declared constants — ONE value per world, the certificate and
 // the solve the two consumers, ZERO copies: the constants live in
-// sketch_profile.hpp, this header only consumes them (the lossless
-// float→double promotion).
+// sketch_profile.hpp, this header only consumes them (the float
+// constants promoted to double).
 //
-// THE STORE-BACK BOUNDARY: the solver computes in double, the recipe
-// stores float32 (the sketch world stays float — ADR-0035 D4's road
-// (a)); the float32 store noise (5.96e-7 at scale 10) sits inside
-// every band by the declared margins (16.8x linear, 8.4x angular).
+// THE STORE-BACK BOUNDARY (S13): the solver computes in double and the
+// recipe stores double — the store is lossless, the solved recipe's
+// residual is the solver's own (pinned ≤ 1e-12 relative in
+// test_s13_sketch_double.cpp); the float32 store noise (5.96e-7 at
+// scale 10) is gone from the recipe. The SDF fields the recipe
+// materializes into stay float (ADR-0030 D3) through the declared
+// demotion at their constructors.
 //
 // THE LINEAR ALGEBRA IS IN HOUSE (sketch_linalg.hpp — the one file,
 // D2.2's own pricing): no Eigen, no LAPACK, the whitelist unchanged.
@@ -161,7 +165,7 @@ struct SketchPointRef {
 
 /// A raw parameter address for the pin (D4): the entity and the
 /// FIELD's position in the entity's own serialization order — the
-/// recipe's own float, the atom the named dimensions measure with.
+/// recipe's own double, the atom the named dimensions measure with.
 /// Segment fields: x0, y0, x1, y1 (0..3). Circle: cx, cy, r (0..2).
 /// Arc: cx, cy, r, a0, sweep (0..4).
 struct SketchParamRef {
@@ -400,18 +404,17 @@ inline int derive_tangent_case_bit(const std::vector<SketchChain>& chains,
                                    SketchEntityRef circle) {
     const SketchEntity& s = chains.at(segment.chain).entities.at(segment.entity);
     const SketchEntity& c = chains.at(circle.chain).entities.at(circle.entity);
-    const math::Vec2f a = s.segment.a;
-    const math::Vec2f d = s.segment.b - s.segment.a;
-    const float n = std::sqrt(d.x * d.x + d.y * d.y);
-    if (!(n > 0.0f))
+    const math::Vec2d a = s.segment.a;
+    const math::Vec2d d = s.segment.b - s.segment.a;
+    const double n = std::sqrt(d.x * d.x + d.y * d.y);
+    if (!(n > 0.0))
         throw std::invalid_argument(
             "derive_tangent_case_bit: the segment is degenerate — no "
             "left normal exists to derive the side from. Remedy: give "
             "the segment a non-zero extent.");
-    const math::Vec2f nh{-d.y / n, d.x / n}; // the LEFT unit normal of a->b
-    const math::Vec2f u = c.circle.center - a;
-    const double sd = static_cast<double>(u.x) * nh.x +
-                      static_cast<double>(u.y) * nh.y;
+    const math::Vec2d nh{-d.y / n, d.x / n}; // the LEFT unit normal of a->b
+    const math::Vec2d u = c.circle.center - a;
+    const double sd = u.x * nh.x + u.y * nh.y;
     return sd >= 0.0 ? 1 : -1;
 }
 
@@ -540,7 +543,7 @@ struct SketchSolveResult {
     SketchSolveStatus status{};
     int iterations{};                 ///< the count (D5's pinned numbers)
     SketchBill bill{};                ///< with the free count reported on Solved
-    std::vector<SketchChain> chains{};///< Solved: the STORED (float32) solved recipe; refusals: the input, untouched
+    std::vector<SketchChain> chains{};///< Solved: the STORED (double) solved recipe; refusals: the input, untouched
     // --- sketch_not_solvable's payload ---
     std::vector<SketchViolation> violations{}; ///< per row, authored order
     std::size_t largest{};            ///< the index (into violations) of the largest |value|, first on ties
@@ -594,8 +597,8 @@ inline const EntitySlot* find_slot(const Layout& L, SketchEntityRef r) {
     return nullptr;
 }
 
-/// The recipe's current values, loaded into x (float→double, the
-/// lossless promotion — the canonical initial point's own source).
+/// The recipe's current values, loaded into x (the recipe stores
+/// double since S13 — the canonical initial point's own source).
 inline void load_params(const std::vector<SketchChain>& chains,
                         const Layout& L, std::vector<double>& x) {
     x.assign(L.total, 0.0);
@@ -620,9 +623,9 @@ inline void load_params(const std::vector<SketchChain>& chains,
     }
 }
 
-/// The store: x written back as the recipe's float32 fields (the
-/// store IS the quantizer, ADR-0014's rule — the verification
-/// consumes the STORED bytes, never the doubles).
+/// The store: x written back as the recipe's double fields — lossless
+/// since S13 (the store IS the quantizer, ADR-0014's rule; the
+/// verification consumes the STORED bytes through the fields' class).
 inline std::vector<SketchChain> store_params(const std::vector<SketchChain>& chains,
                                              const Layout& L,
                                              const std::vector<double>& x) {
@@ -632,22 +635,22 @@ inline std::vector<SketchChain> store_params(const std::vector<SketchChain>& cha
         const double* p = &x[s.offset];
         switch (s.kind) {
         case SketchEntity::Kind::Segment:
-            e.segment.a.x = static_cast<float>(p[0]);
-            e.segment.a.y = static_cast<float>(p[1]);
-            e.segment.b.x = static_cast<float>(p[2]);
-            e.segment.b.y = static_cast<float>(p[3]);
+            e.segment.a.x = p[0];
+            e.segment.a.y = p[1];
+            e.segment.b.x = p[2];
+            e.segment.b.y = p[3];
             break;
         case SketchEntity::Kind::Circle:
-            e.circle.center.x = static_cast<float>(p[0]);
-            e.circle.center.y = static_cast<float>(p[1]);
-            e.circle.radius = static_cast<float>(p[2]);
+            e.circle.center.x = p[0];
+            e.circle.center.y = p[1];
+            e.circle.radius = p[2];
             break;
         case SketchEntity::Kind::Arc:
-            e.arc.center.x = static_cast<float>(p[0]);
-            e.arc.center.y = static_cast<float>(p[1]);
-            e.arc.radius = static_cast<float>(p[2]);
-            e.arc.start_angle = static_cast<float>(p[3]);
-            e.arc.sweep = static_cast<float>(p[4]);
+            e.arc.center.x = p[0];
+            e.arc.center.y = p[1];
+            e.arc.radius = p[2];
+            e.arc.start_angle = p[3];
+            e.arc.sweep = p[4];
             break;
         }
     }
@@ -1046,7 +1049,7 @@ public:
     /// IL SOLVE (D2.2): the damped min-norm Newton from the CANONICAL
     /// INITIAL POINT (the recipe's current values — MAI restart
     /// casuali). On Solved the exit geometry is STORED to the
-    /// recipe's float32 and VERIFIED on the stored bytes against the
+    /// recipe's fields and VERIFIED on the stored bytes against the
     /// kernel's degenerate classes BEFORE the model's chains move
     /// (the refusal precedes the write); on the two honest failures
     /// the recipe is UNTOUCHED and the payload is the answer.
@@ -1239,9 +1242,9 @@ public:
 
         if (std::string(how) == "solved") {
             // THE VERIFICATION ON THE STORED BYTES (D2.2): the solve's
-            // doubles are written to the recipe's float32 (the store
+            // doubles are written to the recipe's own fields (the store
             // IS the quantizer) and the kernel's own construction
-            // checks run on what the recipe would hold — the refusal
+            // checks run on what the recipe holds — the refusal
             // PRECEDES the write (the model's chains never move).
             std::vector<SketchChain> stored = store_params(chains_, L, x);
             for (std::size_t c = 0; c < stored.size(); ++c) {

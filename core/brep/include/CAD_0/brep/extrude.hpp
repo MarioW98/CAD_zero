@@ -149,8 +149,8 @@ inline constexpr double kTwoPi = 6.28318530717958647692;
 struct ChainWalk {
     // The joint AFTER entity i (entity i runs from start[i] to
     // end[i]; end[i] == start[i+1 mod n]).
-    std::vector<math::Vec2f> start;
-    std::vector<math::Vec2f> end;
+    std::vector<math::Vec2d> start;
+    std::vector<math::Vec2d> end;
     // The chain's uniform authored material side (left = the canvas
     // discipline; right = a code-authored clockwise contour).
     bool material_left{true};
@@ -160,7 +160,7 @@ struct ChainWalk {
 // The endpoints of entity i in its own authored direction (the
 // sketch kernel's own arc points — one opinion, one code).
 inline void entity_endpoints(const sdf::SketchEntity& e,
-                             math::Vec2f& a, math::Vec2f& b) {
+                             math::Vec2d& a, math::Vec2d& b) {
     switch (e.kind) {
     case sdf::SketchEntity::Kind::Segment:
         a = e.segment.a;
@@ -196,10 +196,10 @@ inline double chain_signed_area(const sdf::SketchChain& c) {
             break;
         case sdf::SketchEntity::Kind::Arc: {
             const auto& arc = e.arc;
-            const math::Vec2f u_s{std::cos(arc.start_angle),
+            const math::Vec2d u_s{std::cos(arc.start_angle),
                                   std::sin(arc.start_angle)};
-            const float end_angle = arc.start_angle + arc.sweep;
-            const math::Vec2f u_e{std::cos(end_angle),
+            const double end_angle = arc.start_angle + arc.sweep;
+            const math::Vec2d u_e{std::cos(end_angle),
                                   std::sin(end_angle)};
             const double cross = double(arc.center.x) * (u_e.y - u_s.y) -
                                 double(arc.center.y) * (u_e.x - u_s.x);
@@ -230,9 +230,9 @@ inline double chain_signed_area(const sdf::SketchChain& c) {
 inline CoEdge cap_coedge(const PlaneSurface& cap,
                          const sdf::SketchEntity& e, EdgeId edge,
                          bool walk_forward) {
-    math::Vec2f a, b;
+    math::Vec2d a, b;
     entity_endpoints(e, a, b);
-    const auto dom = [&cap](const math::Vec2f& p) {
+    const auto dom = [&cap](const math::Vec2d& p) {
         // The projection computes in double; the payload IS double
         // (the BREP domain's own world — morso 3 removed the
         // demotion that lived here since ADR-0034 D1's table row).
@@ -532,7 +532,7 @@ inline std::unique_ptr<BRepBody> make_prism(
         // Vertices: 2i = J_i at z_lo, 2i+1 = J_i at z_hi, where
         // J_i = entity i's end point.
         for (std::size_t i = 0; i < n; ++i) {
-            const math::Vec2f& j = walk.end[i];
+            const math::Vec2d& j = walk.end[i];
             Vertex vb{math::Vec3d{j.x, j.y, z_lo}};
             vb.set_id(vid(v_base + 2 * i));
             body->vertices.push_back(vb);
@@ -584,9 +584,10 @@ inline std::unique_ptr<BRepBody> make_prism(
                 // The plane through the segment, the OUTWARD normal
                 // the sketch kernel's own Halfplane2D derives (one
                 // opinion — no second normal formula).
-                const sdf::Halfplane2D hp(e.segment.a, e.segment.b,
+                const sdf::Halfplane2D hp(sdf::to_field(e.segment.a),
+                                          sdf::to_field(e.segment.b),
                                           e.segment.interior_left);
-                const math::Vec2f o2 = fwd ? walk.start[i] : walk.end[i];
+                const math::Vec2d o2 = fwd ? walk.start[i] : walk.end[i];
                 auto surf = std::make_shared<PlaneSurface>(
                     math::Vec3d{o2.x, o2.y, z_lo},
                     math::Vec3d{hp.outward_normal().x,

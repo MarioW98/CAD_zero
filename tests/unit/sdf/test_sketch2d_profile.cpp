@@ -41,18 +41,23 @@ SketchChain rect_chain(float x0, float y0, float x1, float y1) {
 }
 
 // Independent oracles (test-side, built from the recipe data — never
-// through the code under test).
+// through the code under test). The recipe stores double (S13); the
+// oracles judge the SDF world's float class, so they read the recipe
+// through the same declared demotion the fields do (to_field).
 
 float oracle_entity_value(const SketchEntity& e, Vec2f p) {
     switch (e.kind) {
     case SketchEntity::Kind::Segment:
-        return Halfplane2D(e.segment.a, e.segment.b, e.segment.interior_left)
+        return Halfplane2D(to_field(e.segment.a), to_field(e.segment.b),
+                           e.segment.interior_left)
             .sample(p).value;
     case SketchEntity::Kind::Circle:
-        return Disc2D(e.circle.center, e.circle.radius, e.circle.hole)
+        return Disc2D(to_field(e.circle.center), to_field(e.circle.radius),
+                      e.circle.hole)
             .sample(p).value;
     case SketchEntity::Kind::Arc:
-        return Disc2D(e.arc.center, e.arc.radius, e.arc.hole).sample(p).value;
+        return Disc2D(to_field(e.arc.center), to_field(e.arc.radius),
+                      e.arc.hole).sample(p).value;
     }
     return std::numeric_limits<float>::quiet_NaN();
 }
@@ -77,17 +82,18 @@ float point_segment_distance(Vec2f p, Vec2f a, Vec2f b) {
 float entity_curve_distance(const SketchEntity& e, Vec2f p) {
     switch (e.kind) {
     case SketchEntity::Kind::Segment:
-        return point_segment_distance(p, e.segment.a, e.segment.b);
+        return point_segment_distance(p, to_field(e.segment.a), to_field(e.segment.b));
     case SketchEntity::Kind::Circle:
-        return std::abs((p - e.circle.center).length() - e.circle.radius);
+        return std::abs((p - to_field(e.circle.center)).length() - to_field(e.circle.radius));
     case SketchEntity::Kind::Arc: {
-        const float radial = std::abs((p - e.arc.center).length() - e.arc.radius);
-        const float ang = std::atan2(p.y - e.arc.center.y, p.x - e.arc.center.x);
-        float rel = std::fmod(ang - e.arc.start_angle, 2.0f * kPi);
+        const Vec2f c = to_field(e.arc.center);
+        const float radial = std::abs((p - c).length() - to_field(e.arc.radius));
+        const float ang = std::atan2(p.y - c.y, p.x - c.x);
+        float rel = std::fmod(ang - to_field(e.arc.start_angle), 2.0f * kPi);
         if (rel < 0.0f) rel += 2.0f * kPi;
-        if (rel <= e.arc.sweep) return radial;
-        return std::min((p - arc_start_point(e.arc)).length(),
-                        (p - arc_end_point(e.arc)).length());
+        if (rel <= to_field(e.arc.sweep)) return radial;
+        return std::min((p - to_field(arc_start_point(e.arc))).length(),
+                        (p - to_field(arc_end_point(e.arc))).length());
     }
     }
     return std::numeric_limits<float>::infinity();
@@ -110,16 +116,16 @@ std::vector<Vec2f> certificate_checkpoints(const std::vector<SketchChain>& chain
         for (const auto& e : c.entities) {
             switch (e.kind) {
             case SketchEntity::Kind::Segment:
-                pts.push_back((e.segment.a + e.segment.b) * 0.5f);
+                pts.push_back((to_field(e.segment.a) + to_field(e.segment.b)) * 0.5f);
                 break;
             case SketchEntity::Kind::Arc: {
-                const float mid = e.arc.start_angle + e.arc.sweep * 0.5f;
-                pts.push_back(e.arc.center + Vec2f{e.arc.radius * std::cos(mid),
-                                                  e.arc.radius * std::sin(mid)});
+                const float mid = to_field(e.arc.start_angle) + to_field(e.arc.sweep) * 0.5f;
+                pts.push_back(to_field(e.arc.center) + Vec2f{to_field(e.arc.radius) * std::cos(mid),
+                                                             to_field(e.arc.radius) * std::sin(mid)});
                 break;
             }
             case SketchEntity::Kind::Circle:
-                pts.push_back(e.circle.center + Vec2f{e.circle.radius, 0.0f});
+                pts.push_back(to_field(e.circle.center) + Vec2f{to_field(e.circle.radius), 0.0f});
                 break;
             }
         }
@@ -127,9 +133,9 @@ std::vector<Vec2f> certificate_checkpoints(const std::vector<SketchChain>& chain
             for (std::size_t i = 0; i < c.entities.size(); ++i) {
                 const auto& ei = c.entities[i];
                 if (ei.kind == SketchEntity::Kind::Segment)
-                    pts.push_back(ei.segment.b);
+                    pts.push_back(to_field(ei.segment.b));
                 else
-                    pts.push_back(arc_end_point(ei.arc));
+                    pts.push_back(to_field(arc_end_point(ei.arc)));
             }
         }
     }
@@ -704,14 +710,15 @@ TEST_CASE("Property: the failure-regime family — notches and crossings IN "
             bool crosses = false;
             std::vector<Vec2f> expected;
             for (const auto& e : outer[0].entities) {
-                const float dmin = point_segment_distance({cx, cy}, e.segment.a, e.segment.b);
-                const float dmax = std::max((Vec2f{cx, cy} - e.segment.a).length(),
-                                            (Vec2f{cx, cy} - e.segment.b).length());
+                const Vec2f sa = to_field(e.segment.a), sb = to_field(e.segment.b);
+                const float dmin = point_segment_distance({cx, cy}, sa, sb);
+                const float dmax = std::max((Vec2f{cx, cy} - sa).length(),
+                                            (Vec2f{cx, cy} - sb).length());
                 if (dmin <= r && r <= dmax) {
                     crosses = true;
                     // Roots on this segment (independent quadratic).
-                    const Vec2f d = e.segment.b - e.segment.a;
-                    const Vec2f ac = e.segment.a - Vec2f{cx, cy};
+                    const Vec2f d = sb - sa;
+                    const Vec2f ac = sa - Vec2f{cx, cy};
                     const float A = d.dot(d), B = 2.0f * d.dot(ac),
                                 C = ac.dot(ac) - r * r;
                     const float disc = B * B - 4.0f * A * C;
@@ -719,7 +726,7 @@ TEST_CASE("Property: the failure-regime family — notches and crossings IN "
                         const float sq = std::sqrt(disc);
                         for (const float t : {(-B - sq) / (2.0f * A), (-B + sq) / (2.0f * A)})
                             if (t >= 0.0f && t <= 1.0f)
-                                expected.push_back(e.segment.a + d * t);
+                                expected.push_back(sa + d * t);
                     }
                 }
             }

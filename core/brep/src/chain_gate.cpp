@@ -40,11 +40,6 @@ std::string q2(const math::Vec2d& p) {
     return "(" + q(p.x) + "," + q(p.y) + ")";
 }
 
-std::string q2f(const math::Vec2f& p) {
-    return "(" + q(static_cast<double>(p.x)) + "," +
-           q(static_cast<double>(p.y)) + ")";
-}
-
 std::string q3(const math::Vec3d& p) {
     return "(" + q(p.x) + "," + q(p.y) + "," + q(p.z) + ")";
 }
@@ -194,17 +189,17 @@ std::string sketch_digest(
             out += " e" + std::to_string(j) + " kind=";
             switch (e.kind) {
             case sdf::SketchEntity::Kind::Segment:
-                out += "segment a=" + q2f(e.segment.a) +
-                       " b=" + q2f(e.segment.b) + " il=" +
+                out += "segment a=" + q2(e.segment.a) +
+                       " b=" + q2(e.segment.b) + " il=" +
                        (e.segment.interior_left ? "1" : "0");
                 break;
             case sdf::SketchEntity::Kind::Circle:
-                out += "circle c=" + q2f(e.circle.center) +
+                out += "circle c=" + q2(e.circle.center) +
                        " r=" + q(e.circle.radius) + " hole=" +
                        (e.circle.hole ? "1" : "0");
                 break;
             case sdf::SketchEntity::Kind::Arc:
-                out += "arc c=" + q2f(e.arc.center) + " r=" +
+                out += "arc c=" + q2(e.arc.center) + " r=" +
                        q(e.arc.radius) + " hole=" +
                        (e.arc.hole ? "1" : "0") + " sa=" +
                        q(e.arc.start_angle) + " sw=" +

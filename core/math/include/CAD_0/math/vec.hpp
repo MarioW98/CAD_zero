@@ -33,6 +33,14 @@ struct Vec<2, T> {
     constexpr Vec() = default;
     constexpr Vec(T x_, T y_) noexcept : x(x_), y(y_) {}
 
+    // The one-way promotion at the value level (S13, the H1 rule): a
+    // float vector IS a double vector - exact by construction, no
+    // rounding, no band. The reverse (double -> float) does not exist
+    // as a conversion: a demotion is an explicit act at its site.
+    template <typename U>
+        requires(std::is_same_v<U, float> && std::is_same_v<T, double>)
+    constexpr Vec(const Vec<2, U>& o) noexcept : x(o.x), y(o.y) {}
+
     constexpr T&       operator[](std::size_t i)       { return (i == 0) ? x : y; }
     constexpr const T& operator[](std::size_t i) const { return (i == 0) ? x : y; }
 

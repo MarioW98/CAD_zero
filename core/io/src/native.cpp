@@ -275,20 +275,8 @@ math::Vec3f json_to_vec3(const JsonValue& v, const char* field) {
     };
 }
 
-math::Vec2f json_to_vec2(const JsonValue& v, const char* field) {
-    if (!v.is_array() || v.as_array().size() != 2)
-        type_error(std::string("2-element array for field \"") + field + "\"", v);
-    return math::Vec2f{
-        static_cast<float>(require_number(v.at(0), field)),
-        static_cast<float>(require_number(v.at(1), field)),
-    };
-}
-
-JsonValue vec2_to_json(const math::Vec2f& p) {
-    return JsonValue(JsonArray{
-        JsonValue(static_cast<double>(p.x)),
-        JsonValue(static_cast<double>(p.y)),
-    });
+JsonValue vec2_to_json(const math::Vec2d& p) {
+    return JsonValue(JsonArray{JsonValue(p.x), JsonValue(p.y)});
 }
 
 JsonValue vec3_to_json(const math::Vec3f& p) {
@@ -373,17 +361,24 @@ JsonValue sketch_entity_to_json(const sdf::SketchEntity& e) {
 // JSON has no NaN/Infinity literals, but a huge number overflows the
 // float cast to infinity — that overflow is exactly the corruption
 // this catches (the only door JSON leaves open to the NaN class).
-float require_finite_entity_number(const JsonValue& v, const char* field,
-                                   const std::string& where,
-                                   std::size_t entity_index) {
+// A finite entity parameter from a JSON number. THE FORMAT'S NUMBER
+// CLASS IS FLOAT32 (ADR-0007: the writer's shortest-float text), and the
+// recipe's storage is double since S13: the file's value crosses as the
+// float it names, promoted exactly — a float-authored recipe round-trips
+// bit-exactly as it always did, and a solved double is quantized to the
+// format's class on save (declared in the S13 record; the double file
+// is a format bump, not this step's).
+double require_finite_entity_number(const JsonValue& v, const char* field,
+                                    const std::string& where,
+                                    std::size_t entity_index) {
     if (!v.is_number())
         type_error(std::string("number for entity field \"") + field + "\"", v);
     const double d = v.as_number();
-    // The FLOAT is the stored class: a huge-but-finite double (1e300)
+    // The FLOAT is the file's class: a huge-but-finite double (1e300)
     // overflows the cast to infinity. For a STANDALONE sketch the
     // kernel's own Disc2D/Halfplane2D checks never run (no
     // materialization ever happens) — this check is the only line of
-    // defense, so it judges the class that will actually be stored.
+    // defense, so it judges the class the file can carry.
     const float f = static_cast<float>(d);
     if (!std::isfinite(f))
         throw std::runtime_error(
@@ -392,10 +387,21 @@ float require_finite_entity_number(const JsonValue& v, const char* field,
             "\" is not finite — parameter-class corruption (the ADR-0029 "
             "family): the field would poison every query the kernel "
             "makes of it. Remedy: fix the value in the file.");
-    return f;
+    return static_cast<double>(f);
 }
 
-void require_finite_vec2(const math::Vec2f& p, const char* field,
+// The sketch recipe's 2D point from the file: two numbers of the
+// format's float32 class, promoted exactly to the recipe's double.
+math::Vec2d sketch_vec2_from_json(const JsonValue& v, const char* field) {
+    if (!v.is_array() || v.as_array().size() != 2)
+        type_error(std::string("2-element array for field \"") + field + "\"", v);
+    return math::Vec2d{
+        static_cast<double>(static_cast<float>(require_number(v.at(0), field))),
+        static_cast<double>(static_cast<float>(require_number(v.at(1), field))),
+    };
+}
+
+void require_finite_vec2(const math::Vec2d& p, const char* field,
                          const std::string& where, std::size_t entity_index) {
     if (!std::isfinite(p.x) || !std::isfinite(p.y))
         throw std::runtime_error(
@@ -416,16 +422,16 @@ sdf::SketchEntity parse_sketch_entity(const JsonValue& v,
     const std::string type = type_v.as_string();
 
     if (type == "segment") {
-        const math::Vec2f a = json_to_vec2(v.at("a"), "a");
-        const math::Vec2f b = json_to_vec2(v.at("b"), "b");
+        const math::Vec2d a = sketch_vec2_from_json(v.at("a"), "a");
+        const math::Vec2d b = sketch_vec2_from_json(v.at("b"), "b");
         const bool interior_left = v.at("interior_left").as_bool();
         // The parameter class of Halfplane2D's construction checks:
         // finite endpoints (the cast through double can overflow to
         // infinity — checked here, on the stored class) and p0 != p1.
         require_finite_vec2(a, "a", where, entity_index);
         require_finite_vec2(b, "b", where, entity_index);
-        const math::Vec2f d = b - a;
-        if (!(d.length_sq() > 0.0f))
+        const math::Vec2d d = b - a;
+        if (!(d.length_sq() > 0.0))
             throw std::runtime_error(
                 "native format: " + where + " entity #" +
                 std::to_string(entity_index) + " (segment): endpoints must "
@@ -435,12 +441,12 @@ sdf::SketchEntity parse_sketch_entity(const JsonValue& v,
         return sdf::sketch_segment(a, b, interior_left);
     }
     if (type == "circle") {
-        const math::Vec2f center = json_to_vec2(v.at("center"), "center");
-        const float radius = require_finite_entity_number(
+        const math::Vec2d center = sketch_vec2_from_json(v.at("center"), "center");
+        const double radius = require_finite_entity_number(
             v.at("radius"), "radius", where, entity_index);
         const bool hole = v.at("hole").as_bool();
         require_finite_vec2(center, "center", where, entity_index);
-        if (!(radius > 0.0f))
+        if (!(radius > 0.0))
             throw std::runtime_error(
                 "native format: " + where + " entity #" +
                 std::to_string(entity_index) + " (circle): radius must be "
@@ -450,16 +456,16 @@ sdf::SketchEntity parse_sketch_entity(const JsonValue& v,
         return sdf::sketch_circle(center, radius, hole);
     }
     if (type == "arc") {
-        const math::Vec2f center = json_to_vec2(v.at("center"), "center");
-        const float radius = require_finite_entity_number(
+        const math::Vec2d center = sketch_vec2_from_json(v.at("center"), "center");
+        const double radius = require_finite_entity_number(
             v.at("radius"), "radius", where, entity_index);
         const bool hole = v.at("hole").as_bool();
-        const float start_angle = require_finite_entity_number(
+        const double start_angle = require_finite_entity_number(
             v.at("start_angle"), "start_angle", where, entity_index);
-        const float sweep = require_finite_entity_number(
+        const double sweep = require_finite_entity_number(
             v.at("sweep"), "sweep", where, entity_index);
         require_finite_vec2(center, "center", where, entity_index);
-        if (!(radius > 0.0f))
+        if (!(radius > 0.0))
             throw std::runtime_error(
                 "native format: " + where + " entity #" +
                 std::to_string(entity_index) + " (arc): radius must be "

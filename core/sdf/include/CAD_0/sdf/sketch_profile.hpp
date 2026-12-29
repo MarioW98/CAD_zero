@@ -138,9 +138,9 @@ inline bool chain_is_closed(const SketchChain& c) noexcept {
     for (std::size_t i = 0; i < ents.size(); ++i) {
         const SketchEntity& a = ents[i];
         const SketchEntity& b = ents[(i + 1) % ents.size()];
-        const math::Vec2f a_end =
+        const math::Vec2d a_end =
             a.kind == SketchEntity::Kind::Segment ? a.segment.b : arc_end_point(a.arc);
-        const math::Vec2f b_start =
+        const math::Vec2d b_start =
             b.kind == SketchEntity::Kind::Segment ? b.segment.a : arc_start_point(b.arc);
         if ((a_end - b_start).length() > kJointCoincidenceTol) return false;
     }
@@ -158,7 +158,7 @@ inline bool all_chains_closed(const std::vector<SketchChain>& chains) noexcept {
 
 namespace sketch_detail {
 
-inline std::string fmt_pt(const math::Vec2f& p) {
+inline std::string fmt_pt(const math::Vec2d& p) {
     return "(" + std::to_string(p.x) + ", " + std::to_string(p.y) + ")";
 }
 
@@ -188,10 +188,10 @@ inline float normalized_angle(float d) noexcept {
 inline void validate_arc_sweep(const SketchArc& arc,
                                 const std::string& prefix,
                                 const std::string& name) {
-    const float sweep = arc.sweep;
-    const float start = arc.start_angle;
+    const double sweep = arc.sweep;
+    const double start = arc.start_angle;
     if (!std::isfinite(start) || !std::isfinite(sweep) ||
-        sweep <= 0.0f || sweep >= kTwoPi)
+        sweep <= 0.0 || sweep >= static_cast<double>(kTwoPi))
         throw std::invalid_argument(
             prefix + ": arc sweep must be finite and in "
             "(0, 2π), got sweep=" + std::to_string(sweep) +
@@ -211,18 +211,22 @@ inline void validate_arc_sweep(const SketchArc& arc,
 // structural, sampling or pairwise grounds — a different class).
 inline void validate_sketch_entity(const SketchEntity& e) {
     switch (e.kind) {
+    // The checks are the FIELDS' constructors (the SDF world's float
+    // class): the recipe enters them through the declared demotion.
     case SketchEntity::Kind::Segment:
-        (void)Halfplane2D(e.segment.a, e.segment.b, e.segment.interior_left);
+        (void)Halfplane2D(to_field(e.segment.a), to_field(e.segment.b),
+                          e.segment.interior_left);
         break;
     case SketchEntity::Kind::Circle:
-        (void)Disc2D(e.circle.center, e.circle.radius, e.circle.hole);
+        (void)Disc2D(to_field(e.circle.center), to_field(e.circle.radius),
+                     e.circle.hole);
         break;
     case SketchEntity::Kind::Arc: {
         validate_arc_sweep(
             e.arc, "sketch entity",
             "arc center=" + sketch_detail::fmt_pt(e.arc.center) +
                 " r=" + std::to_string(e.arc.radius));
-        (void)Disc2D(e.arc.center, e.arc.radius, e.arc.hole);
+        (void)Disc2D(to_field(e.arc.center), to_field(e.arc.radius), e.arc.hole);
         break;
     }
     }
@@ -338,13 +342,13 @@ private:
     // loops and never reach these calls (structure check).
     math::Vec2f start_point(std::size_t flat) const {
         const SketchEntity& e = entity(flat);
-        if (e.kind == SketchEntity::Kind::Segment) return e.segment.a;
-        return arc_start_point(e.arc);
+        if (e.kind == SketchEntity::Kind::Segment) return to_field(e.segment.a);
+        return to_field(arc_start_point(e.arc));
     }
     math::Vec2f end_point(std::size_t flat) const {
         const SketchEntity& e = entity(flat);
-        if (e.kind == SketchEntity::Kind::Segment) return e.segment.b;
-        return arc_end_point(e.arc);
+        if (e.kind == SketchEntity::Kind::Segment) return to_field(e.segment.b);
+        return to_field(arc_end_point(e.arc));
     }
 
     // --- construction stages ---------------------------------------------
@@ -370,15 +374,18 @@ private:
                 const SketchEntity& e = chains_[c].entities[i];
                 switch (e.kind) {
                 case SketchEntity::Kind::Segment:
-                    fields_.emplace_back(Halfplane2D(e.segment.a, e.segment.b,
+                    fields_.emplace_back(Halfplane2D(to_field(e.segment.a),
+                                                     to_field(e.segment.b),
                                                      e.segment.interior_left));
                     break;
                 case SketchEntity::Kind::Circle:
-                    fields_.emplace_back(Disc2D(e.circle.center, e.circle.radius,
+                    fields_.emplace_back(Disc2D(to_field(e.circle.center),
+                                                to_field(e.circle.radius),
                                                 e.circle.hole));
                     break;
                 case SketchEntity::Kind::Arc:
-                    fields_.emplace_back(Disc2D(e.arc.center, e.arc.radius,
+                    fields_.emplace_back(Disc2D(to_field(e.arc.center),
+                                                to_field(e.arc.radius),
                                                 e.arc.hole));
                     break;
                 }
@@ -461,19 +468,23 @@ private:
         // excluded — no side assumption baked in).
         for (std::size_t f = 0; f < flat_.size(); ++f) {
             const SketchEntity& e = entity(f);
+            // The checkpoints are taken in the fields' float class, as
+            // they always were: the recipe demoted first, then the float
+            // arithmetic — the certificate judges the same bytes.
             math::Vec2f m{};
             switch (e.kind) {
             case SketchEntity::Kind::Segment:
-                m = (e.segment.a + e.segment.b) * 0.5f;
+                m = (to_field(e.segment.a) + to_field(e.segment.b)) * 0.5f;
                 break;
             case SketchEntity::Kind::Arc: {
-                const float mid_angle = e.arc.start_angle + e.arc.sweep * 0.5f;
-                m = e.arc.center + math::Vec2f{e.arc.radius * std::cos(mid_angle),
-                                               e.arc.radius * std::sin(mid_angle)};
+                const math::Vec2f c = to_field(e.arc.center);
+                const float r = to_field(e.arc.radius);
+                const float mid_angle = to_field(e.arc.start_angle) + to_field(e.arc.sweep) * 0.5f;
+                m = c + math::Vec2f{r * std::cos(mid_angle), r * std::sin(mid_angle)};
                 break;
             }
             case SketchEntity::Kind::Circle:
-                m = e.circle.center + math::Vec2f{e.circle.radius, 0.0f};
+                m = to_field(e.circle.center) + math::Vec2f{to_field(e.circle.radius), 0.0f};
                 break;
             }
             const float v = sample(m).value;
@@ -535,12 +546,13 @@ private:
     // arc's active span? Slack at the span ends keeps the JOINT contacts
     // counted (they are then judged by joint proximity).
     bool in_arc_span(const SketchArc& a, const math::Vec2f& p) const noexcept {
+        const math::Vec2f c = to_field(a.center);
         const float rel = sketch_detail::normalized_angle(
-            std::atan2(p.y - a.center.y, p.x - a.center.x) - a.start_angle);
+            std::atan2(p.y - c.y, p.x - c.x) - to_field(a.start_angle));
         const float slack = kJointCoincidenceTol /
-                                std::max(a.radius, kJointCoincidenceTol) +
+                                std::max(to_field(a.radius), kJointCoincidenceTol) +
                             1e-6f;
-        return rel <= a.sweep + slack;
+        return rel <= to_field(a.sweep) + slack;
     }
 
     // Span filter for entity `f` (a no-op for segments and circles).
@@ -563,21 +575,24 @@ private:
 
         std::vector<math::Vec2f> out;
         if (a_seg && b_seg) {
-            intersect_segments(a.segment.a, a.segment.b, b.segment.a, b.segment.b,
+            intersect_segments(to_field(a.segment.a), to_field(a.segment.b),
+                               to_field(b.segment.a), to_field(b.segment.b),
                                [&](const math::Vec2f& p) {
                                    if (in_span(i, p) && in_span(j, p))
                                        out.push_back(p);
                                });
         } else if (a_seg && b_circ) {
             const SketchCircleLike cb = circle_of(b);
-            intersect_segment_circle(a.segment.a, a.segment.b, cb.center, cb.radius,
+            intersect_segment_circle(to_field(a.segment.a), to_field(a.segment.b),
+                                     cb.center, cb.radius,
                                      [&](const math::Vec2f& p) {
                                          if (in_span(i, p) && in_span(j, p))
                                              out.push_back(p);
                                      });
         } else if (a_circ && b_seg) {
             const SketchCircleLike ca = circle_of(a);
-            intersect_segment_circle(b.segment.a, b.segment.b, ca.center, ca.radius,
+            intersect_segment_circle(to_field(b.segment.a), to_field(b.segment.b),
+                                     ca.center, ca.radius,
                                      [&](const math::Vec2f& p) {
                                          if (in_span(i, p) && in_span(j, p))
                                              out.push_back(p);
@@ -600,8 +615,8 @@ private:
     };
     static SketchCircleLike circle_of(const SketchEntity& e) {
         if (e.kind == SketchEntity::Kind::Circle)
-            return {e.circle.center, e.circle.radius};
-        return {e.arc.center, e.arc.radius};
+            return {to_field(e.circle.center), to_field(e.circle.radius)};
+        return {to_field(e.arc.center), to_field(e.arc.radius)};
     }
 
     // seg × seg: the 2×2 parametric solve on unit directions. Parallel
@@ -802,27 +817,29 @@ private:
         Bbox2f b;
         switch (e.kind) {
         case SketchEntity::Kind::Segment:
-            b.expand(e.segment.a);
-            b.expand(e.segment.b);
+            b.expand(to_field(e.segment.a));
+            b.expand(to_field(e.segment.b));
             break;
-        case SketchEntity::Kind::Circle:
-            b.expand(math::Vec2f{e.circle.center.x - e.circle.radius,
-                                 e.circle.center.y - e.circle.radius});
-            b.expand(math::Vec2f{e.circle.center.x + e.circle.radius,
-                                 e.circle.center.y + e.circle.radius});
+        case SketchEntity::Kind::Circle: {
+            const math::Vec2f c = to_field(e.circle.center);
+            const float r = to_field(e.circle.radius);
+            b.expand(math::Vec2f{c.x - r, c.y - r});
+            b.expand(math::Vec2f{c.x + r, c.y + r});
             break;
+        }
         case SketchEntity::Kind::Arc: {
-            b.expand(arc_start_point(e.arc));
-            b.expand(arc_end_point(e.arc));
+            const math::Vec2f c = to_field(e.arc.center);
+            const float r = to_field(e.arc.radius);
+            const float a0 = to_field(e.arc.start_angle);
+            const float sw = to_field(e.arc.sweep);
+            b.expand(c + math::Vec2f{r * std::cos(a0), r * std::sin(a0)});
+            b.expand(c + math::Vec2f{r * std::cos(a0 + sw), r * std::sin(a0 + sw)});
             for (int k = 0; k < 4; ++k) {
                 const float theta = static_cast<float>(k) *
                                     (3.14159265358979323846f * 0.5f);
-                const float rel = sketch_detail::normalized_angle(
-                    theta - e.arc.start_angle);
-                if (rel <= e.arc.sweep) {
-                    b.expand(e.arc.center +
-                             math::Vec2f{e.arc.radius * std::cos(theta),
-                                         e.arc.radius * std::sin(theta)});
+                const float rel = sketch_detail::normalized_angle(theta - a0);
+                if (rel <= sw) {
+                    b.expand(c + math::Vec2f{r * std::cos(theta), r * std::sin(theta)});
                 }
             }
             break;

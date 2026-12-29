@@ -41,6 +41,14 @@ math::Vec2f as_vec2(const std::tuple<float, float>& t) {
 nb::tuple vec2_to_tuple(const math::Vec2f& p) {
     return nb::make_tuple(p.x, p.y);
 }
+// The sketch recipe's double storage (S13): Python floats cross as
+// doubles — no float32 narrowing at the binding.
+math::Vec2d as_vec2d(const std::tuple<double, double>& t) {
+    return math::Vec2d{std::get<0>(t), std::get<1>(t)};
+}
+nb::tuple vec2d_to_tuple(const math::Vec2d& p) {
+    return nb::make_tuple(p.x, p.y);
+}
 
 // The recipe as a plain dict — the subtract's shape (Phase F) or the
 // extrude's (ADR-0030 D2), dispatched on the type. Read-only from
@@ -526,24 +534,24 @@ void bind_scene(nb::module_& m) {
         });
 
     scene_mod.def("sketch_segment",
-        [](const std::tuple<float, float>& a, const std::tuple<float, float>& b,
+        [](const std::tuple<double, double>& a, const std::tuple<double, double>& b,
            bool interior_left) {
-            return sdf::sketch_segment(as_vec2(a), as_vec2(b), interior_left);
+            return sdf::sketch_segment(as_vec2d(a), as_vec2d(b), interior_left);
         },
         nb::arg("a"), nb::arg("b"), nb::arg("interior_left") = true,
         "A segment entity: the half-plane bounded by the line through "
         "a and b, interior on the left of a->b by default.");
     scene_mod.def("sketch_circle",
-        [](const std::tuple<float, float>& center, float radius, bool hole) {
-            return sdf::sketch_circle(as_vec2(center), radius, hole);
+        [](const std::tuple<double, double>& center, double radius, bool hole) {
+            return sdf::sketch_circle(as_vec2d(center), radius, hole);
         },
         nb::arg("center"), nb::arg("radius"), nb::arg("hole") = false,
         "A circle entity: the disc (hole=False) or its complement "
         "(hole=True — the ring's hole).");
     scene_mod.def("sketch_arc",
-        [](const std::tuple<float, float>& center, float radius, bool hole,
-           float start_angle, float sweep) {
-            return sdf::sketch_arc(as_vec2(center), radius, hole, start_angle, sweep);
+        [](const std::tuple<double, double>& center, double radius, bool hole,
+           double start_angle, double sweep) {
+            return sdf::sketch_arc(as_vec2d(center), radius, hole, start_angle, sweep);
         },
         nb::arg("center"), nb::arg("radius"), nb::arg("hole") = false,
         nb::arg("start_angle"), nb::arg("sweep"),
@@ -800,19 +808,19 @@ void bind_scene(nb::module_& m) {
                          switch (e.kind) {
                          case sdf::SketchEntity::Kind::Segment:
                              d["kind"] = "segment";
-                             d["a"] = vec2_to_tuple(e.segment.a);
-                             d["b"] = vec2_to_tuple(e.segment.b);
+                             d["a"] = vec2d_to_tuple(e.segment.a);
+                             d["b"] = vec2d_to_tuple(e.segment.b);
                              d["interior_left"] = e.segment.interior_left;
                              break;
                          case sdf::SketchEntity::Kind::Circle:
                              d["kind"] = "circle";
-                             d["center"] = vec2_to_tuple(e.circle.center);
+                             d["center"] = vec2d_to_tuple(e.circle.center);
                              d["radius"] = e.circle.radius;
                              d["hole"] = e.circle.hole;
                              break;
                          case sdf::SketchEntity::Kind::Arc:
                              d["kind"] = "arc";
-                             d["center"] = vec2_to_tuple(e.arc.center);
+                             d["center"] = vec2d_to_tuple(e.arc.center);
                              d["radius"] = e.arc.radius;
                              d["hole"] = e.arc.hole;
                              d["start_angle"] = e.arc.start_angle;
@@ -973,19 +981,19 @@ void bind_scene(nb::module_& m) {
                          switch (e.kind) {
                          case sdf::SketchEntity::Kind::Segment:
                              d["kind"] = "segment";
-                             d["a"] = vec2_to_tuple(e.segment.a);
-                             d["b"] = vec2_to_tuple(e.segment.b);
+                             d["a"] = vec2d_to_tuple(e.segment.a);
+                             d["b"] = vec2d_to_tuple(e.segment.b);
                              d["interior_left"] = e.segment.interior_left;
                              break;
                          case sdf::SketchEntity::Kind::Circle:
                              d["kind"] = "circle";
-                             d["center"] = vec2_to_tuple(e.circle.center);
+                             d["center"] = vec2d_to_tuple(e.circle.center);
                              d["radius"] = e.circle.radius;
                              d["hole"] = e.circle.hole;
                              break;
                          case sdf::SketchEntity::Kind::Arc:
                              d["kind"] = "arc";
-                             d["center"] = vec2_to_tuple(e.arc.center);
+                             d["center"] = vec2d_to_tuple(e.arc.center);
                              d["radius"] = e.arc.radius;
                              d["hole"] = e.arc.hole;
                              d["start_angle"] = e.arc.start_angle;

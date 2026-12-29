@@ -60,6 +60,7 @@
 #include "CAD_0/sdf/transforms.hpp"
 
 #include <cstdio>
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -2144,8 +2145,9 @@ bool constraint_value_identical(const sdf::SketchConstraint& a,
 bool entity_value_identical(const sdf::SketchEntity& a,
                             const sdf::SketchEntity& b) {
     if (a.kind != b.kind) return false;
-    const auto f32_same = [](float x, float y) {
-        return std::memcmp(&x, &y, 4) == 0;
+    // S13: the recipe stores double — the bits compared are the doubles'.
+    const auto f32_same = [](double x, double y) {
+        return std::memcmp(&x, &y, 8) == 0;
     };
     switch (a.kind) {
     case sdf::SketchEntity::Kind::Segment:
@@ -2168,6 +2170,37 @@ bool entity_value_identical(const sdf::SketchEntity& a,
                a.arc.hole == b.arc.hole;
     }
     return false;
+}
+
+// The recipe as the FILE carries it (S13): the format's number class is
+// float32 (ADR-0007's shortest-float text), the recipe's storage is
+// double — a save demotes every field to the class it names and a load
+// promotes it back exactly. This is that demotion, applied in memory.
+sdf::SketchChain through_file_class(const sdf::SketchChain& c) {
+    const auto f = [](double v) { return static_cast<double>(static_cast<float>(v)); };
+    const auto f2 = [&](const CAD_0::math::Vec2d& p) {
+        return CAD_0::math::Vec2d{f(p.x), f(p.y)};
+    };
+    sdf::SketchChain out = c;
+    for (auto& e : out.entities) {
+        switch (e.kind) {
+        case sdf::SketchEntity::Kind::Segment:
+            e.segment.a = f2(e.segment.a);
+            e.segment.b = f2(e.segment.b);
+            break;
+        case sdf::SketchEntity::Kind::Circle:
+            e.circle.center = f2(e.circle.center);
+            e.circle.radius = f(e.circle.radius);
+            break;
+        case sdf::SketchEntity::Kind::Arc:
+            e.arc.center = f2(e.arc.center);
+            e.arc.radius = f(e.arc.radius);
+            e.arc.start_angle = f(e.arc.start_angle);
+            e.arc.sweep = f(e.arc.sweep);
+            break;
+        }
+    }
+    return out;
 }
 
 bool chains_value_identical(const std::vector<sdf::SketchChain>& a,
@@ -2579,12 +2612,31 @@ TEST_CASE("G4 m4 — the re-solve after the load: the golden-1 triangle and the 
     native::install_document(post, native::ParsedDocument(doc));
     std::filesystem::remove(a);
 
-    // (c) THE LOADED STATE SOLVES TO ITSELF: bit-identical chains —
-    // the graph survived the round-trip whole.
+    // (c) THE LOADED STATE SOLVES TO ITSELF: bit-identical chains AT
+    // THE FILE'S CLASS — the graph survived the round-trip whole.
+    // S13: the recipe stores double and the file's number class is
+    // float32, so the round-trip's identity is the file's own: the
+    // loaded recipe IS the pre-save solve as the file names it (the
+    // pre-save doubles carry more than the file keeps — the measured
+    // gap is printed; the double file is a format bump, not S13's).
     sdf::SketchSolveResult r_post = solve_of(post);
     REQUIRE(r_post.status == sdf::SketchSolveStatus::Solved);
     CHECK(r_post.bill.describe() == "12 - 12 = 0 (FULL)");
-    CHECK(chains_value_identical(r_post.chains, r_pre.chains));
+    {
+        std::vector<sdf::SketchChain> filed;
+        for (const sdf::SketchChain& c : r_pre.chains) filed.push_back(through_file_class(c));
+        CHECK(chains_value_identical(r_post.chains, filed));
+        double gap = 0.0;
+        for (std::size_t c = 0; c < r_pre.chains.size(); ++c)
+            for (std::size_t e = 0; e < r_pre.chains[c].entities.size(); ++e) {
+                const auto& pa = r_pre.chains[c].entities[e].segment;
+                const auto& pb = r_post.chains[c].entities[e].segment;
+                gap = std::max({gap, std::abs(pa.a.x - pb.a.x), std::abs(pa.a.y - pb.a.y),
+                                std::abs(pa.b.x - pb.b.x), std::abs(pa.b.y - pb.b.y)});
+            }
+        MESSAGE("G4 m4 (c): the pre-save solve vs the loaded recipe, max |delta| = ", gap,
+                " mm (the file's float32 class)");
+    }
 
     // (d) THE GOLDEN-8 EDIT ON BOTH SIDES: |BC| (s1's length) 5 →
     // 5.5 — the re-value through the factory (index 4 in the
@@ -2602,10 +2654,9 @@ TEST_CASE("G4 m4 — the re-solve after the load: the golden-1 triangle and the 
     REQUIRE(r_edit_post.status == sdf::SketchSolveStatus::Solved);
     CHECK(chains_value_identical(r_edit_pre.chains, r_edit_post.chains));
     // The derived C' — the golden-8 closed form, on BOTH sides. The
-    // solved values are the STORED float32 (the store IS the
-    // quantizer, ADR-0014): the closed form holds at the store's own
-    // resolution (~2.4e-7 at scale 3), and the two SIDES agree
-    // exactly, bit for bit.
+    // solved values are the stored doubles (S13; the float32 store
+    // before): the closed form holds far inside the band, and the two
+    // SIDES agree exactly, bit for bit.
     const sdf::SketchSegment& c_pre =
         r_edit_pre.chains[0].entities[2].segment;
     const sdf::SketchSegment& c_post =

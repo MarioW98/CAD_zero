@@ -81,11 +81,14 @@ static_assert(std::is_same_v<decltype(b::Line2::a), CAD_0::math::Vec2d> &&
                   std::is_same_v<decltype(b::Circle2::radius), double> &&
                   std::is_same_v<decltype(b::Arc2::sweep), double>,
               "D4: the BREP domain's vocabulary is double, all of it");
-static_assert(std::is_same_v<decltype(s::SketchSegment::a), CAD_0::math::Vec2f> &&
-                  std::is_same_v<decltype(s::SketchCircle::radius), float> &&
-                  std::is_same_v<decltype(s::SketchArc::sweep), float>,
-              "D4: the sketch kernel's vocabulary stays float — the "
-              "canvas world's own, untouched");
+// S13: the sketch kernel's storage moved to double (the declared
+// migration, ADR-0053's series); the two vocabularies stay distinct
+// types — the bridge is still pcurve_from_sketch, now a plain copy.
+static_assert(std::is_same_v<decltype(s::SketchSegment::a), CAD_0::math::Vec2d> &&
+                  std::is_same_v<decltype(s::SketchCircle::radius), double> &&
+                  std::is_same_v<decltype(s::SketchArc::sweep), double>,
+              "S13: the sketch kernel's vocabulary is double — the "
+              "canvas world's storage migrated (was float at D4)");
 static_assert(!std::is_same_v<b::Line2, s::SketchSegment> &&
                   !std::is_same_v<b::Circle2, s::SketchCircle> &&
                   !std::is_same_v<b::Arc2, s::SketchArc> &&
