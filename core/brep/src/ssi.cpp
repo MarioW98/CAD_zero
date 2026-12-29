@@ -605,15 +605,32 @@ SsiResult entry_plane_sphere(const PlaneRec& pl, const SphereRec& sp,
 // — the section ellipse, in closed form per θ. The ANSWER is a
 // periodic cubic BSpline3 fitted to γ (the S09 vocabulary, the S10
 // periodic door): double the controls from 8 until the INDEPENDENT
-// witness grid measures ε ≤ kSectionTol, the cap a LOUD failure.
+// witness grid measures ε ≤ the PAIR's BAND, the cap a LOUD failure.
+// The band (S13) is the max of the two faces' own tolerances — the
+// default kSectionTol when a face is not at hand — never a constant
+// of this file: a face declaring 1e-3 mm converges in fewer controls.
 // The p-curves are periodic BSpline2s in BOTH domains, PARAMETER =
 // THE DOMAIN COORDINATE (the S09 law): the cylinder's (u = the
 // surface's own azimuth law, v = v(θ)) and the plane's own (u,v)
 // frame.
+
+// The default section band (ADR-0050's contract, 1e-7 mm): the value
+// every subshape carries until a path declares its own (topology.hpp's
+// kDefaultSubshapeTolerance) — a DEFAULT, never the fit's hardcoded band.
+constexpr double kSectionTol = kDefaultSubshapeTolerance;
+
+// The band of the pair: the max of the two faces' tolerances.
+double pair_band(const Face* a, const Face* b) noexcept {
+    return std::max(a ? a->tolerance() : kSectionTol,
+                    b ? b->tolerance() : kSectionTol);
+}
+
 SsiResult entry_plane_cyl_oblique(const PlaneRec& pl, const CylRec& cy,
+                                  const Face* plane_face, const Face* cyl_face,
                                   SsiResult& out,
                                   SsiDomainAnswer& plane_dom,
                                   SsiDomainAnswer& cyl_dom) {
+    const double band = pair_band(plane_face, cyl_face);
     const math::Vec3d n = pl.normal;
     const math::Vec3d d_hat = cy.axis_dir.normalized();
     const double dn = d_hat.dot(n);
@@ -660,14 +677,13 @@ SsiResult entry_plane_cyl_oblique(const PlaneRec& pl, const CylRec& cy,
         return o + e0 * (R * c) + e1 * (R * s) + d_hat * v;
     };
 
-    // The 3D curve: the periodic fit at declared error. The
-    // tolerance is the ADR's own ε grade — one order tighter than
-    // the bands' decision value (kDefaultLinear 1e-6 mm), the S10
-    // contract: 1e-7 mm.
-    constexpr double kSectionTol = 1e-7; // mm, ADR-0050
+    // The 3D curve: the periodic fit at the pair's declared error —
+    // the band the two faces carry (the S10 contract's 1e-7 mm by
+    // default, one order tighter than the bands' decision value
+    // kDefaultLinear 1e-6 mm).
     const auto fit3 = BSpline3::fit_periodic_to_tolerance(
         gamma, 0.0, kTwoPi,
-        math::Tolerance::linear(kSectionTol), /*cap=*/512, /*deg=*/3);
+        math::Tolerance::linear(band), /*cap=*/512, /*deg=*/3);
 
     // The p-curves, same door, both domains — PARAMETER = THE DOMAIN
     // COORDINATE (S09's law, the lesson the sinusoid taught). THE
@@ -694,10 +710,10 @@ SsiResult entry_plane_cyl_oblique(const PlaneRec& pl, const CylRec& cy,
     };
     const auto fit2_cyl = BSpline2::fit_periodic_graph_to_tolerance(
         cyl_pc, 0.0, kTwoPi,
-        math::Tolerance::linear(kSectionTol), 512, 3);
+        math::Tolerance::linear(band), 512, 3);
     const auto fit2_plane = BSpline2::fit_periodic_to_tolerance(
         plane_pc, 0.0, kTwoPi,
-        math::Tolerance::linear(kSectionTol), 512, 3);
+        math::Tolerance::linear(band), 512, 3);
 
     // The answer: the SAME result type, the new kind. ε is the
     // MEASURED maximum (the witness grid's own number, declared in
@@ -720,7 +736,9 @@ SsiResult entry_plane_cyl_oblique(const PlaneRec& pl, const CylRec& cy,
        << " mm, MEASURED on the independent witness grid (3x the "
           "fit samples, half-step offset), controls "
        << fit3.spline.control_count() << " (the doubling ladder "
-          "from 8); the p-curves are periodic BSpline2s in BOTH "
+          "from 8; the pair's band " << num(band)
+          << " mm, the max of the two faces' tolerances); "
+          "the p-curves are periodic BSpline2s in BOTH "
           "domains at the same declared error (cylinder "
        << fit2_cyl.spline.control_count() << " controls, plane "
        << fit2_plane.spline.control_count() << "), the parameter "
@@ -1523,6 +1541,14 @@ SsiResult ssi_query(const BRepBody& body_a, FaceId face_a,
     out.family_a = family_name(ra.family);
     out.family_b = family_name(rb.family);
 
+    // THE PAIR'S BAND (S13): the wall's decisions (tangency, coaxiality,
+    // the offset classes, the frame parallelism) read the caller's tol
+    // FLOORED at the max of the two faces' tolerances — a face declaring
+    // 1e-3 mm cannot be decided at 1e-9. Under the default (1e-7 mm)
+    // and the historical tol (1e-6 mm) the floor is the caller's own
+    // value: every verdict the suite pins is unchanged.
+    tol = std::max(tol, pair_band(ra.face, rb.face));
+
     // The provenance gate, first: the exact table consults EXACT
     // faces. An approximated operand is the bridge's faceted world —
     // refused with the remedy, never laundered into exact math.
@@ -1613,16 +1639,16 @@ SsiResult ssi_query(const BRepBody& body_a, FaceId face_a,
             const double adn =
                 std::abs(cy.axis_dir.normalized().dot(pl.normal));
             if (adn > 1e-12 && adn < 1.0 - 1e-12)
-                return entry_plane_cyl_oblique(pl, cy, out,
-                                               out.a, out.b);
+                return entry_plane_cyl_oblique(pl, cy, ra.face, rb.face,
+                                               out, out.a, out.b);
             return refusal_for(ra, rb, out);
         },
         [&](const CylRec& cy, const PlaneRec& pl) {
             const double adn =
                 std::abs(cy.axis_dir.normalized().dot(pl.normal));
             if (adn > 1e-12 && adn < 1.0 - 1e-12)
-                return entry_plane_cyl_oblique(pl, cy, out,
-                                               out.b, out.a);
+                return entry_plane_cyl_oblique(pl, cy, rb.face, ra.face,
+                                               out, out.b, out.a);
             return refusal_for(ra, rb, out);
         },
 

@@ -103,6 +103,9 @@ set(CAD_0_TEST_SOURCES
     unit/io/test_s12_step_roundtrip.cpp
     unit/io/test_s12_step_reader_corpus.cpp
     unit/io/test_s12_step_robustness.cpp
+    # S13: per-subshape tolerances — the field, the max rule, the S10
+    # consumer at a declared band, the constants pinned as defaults.
+    unit/brep/test_s13_subshape_tolerance.cpp
     main.cpp
 )
 

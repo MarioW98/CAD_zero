@@ -19,6 +19,7 @@
 // the identity beside the address.
 #include "CAD_0/geometry/shape_id.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -100,6 +101,31 @@ struct ProvenanceInfo {
     bool is_exact() const noexcept { return kind == Provenance::Exact; }
 };
 
+// ---------------------------------------------------------------------------
+// Per-subshape tolerance (S13)
+// ---------------------------------------------------------------------------
+//
+// Vertex, Edge and Face each carry the acceptance band an operation may
+// spend on them (mm) — the product kernels' per-subshape tolerance. The
+// default is the band the kernel already decided with, the S10 section
+// band (ADR-0050); a path declares its own through set_tolerance (finite,
+// > 0, or std::invalid_argument — loud, never a silent clamp). The band
+// of a PAIR is the MAX of the two (effective_tolerance below): the looser
+// declaration wins, never the average. Distinct from
+// ProvenanceInfo::linear_tolerance, which states what an approximated
+// geometry IS; this states what an operation may ACCEPT on the subshape.
+inline constexpr double kDefaultSubshapeTolerance = 1e-7; // mm, ADR-0050
+
+// The band of a pair of subshapes: the maximum of their tolerances.
+template <class A, class B>
+double effective_tolerance(const A& a, const B& b) noexcept {
+    return std::max(a.tolerance(), b.tolerance());
+}
+
+// The one validation every set_tolerance shares (topology.cpp): throws
+// std::invalid_argument naming the entity and the remedy.
+void validate_subshape_tolerance(double t, const char* entity);
+
 // Vertex — a 3D point with an ID
 //
 // H1 (ADR-0034): the position is DOUBLE — the exact path's stored
@@ -117,10 +143,15 @@ public:
     // declares its bound.
     const ProvenanceInfo& provenance() const noexcept { return provenance_; }
     void set_provenance(ProvenanceInfo p) noexcept { provenance_ = p; }
+    // The per-subshape tolerance (S13): the band this vertex accepts,
+    // kDefaultSubshapeTolerance until a path declares its own.
+    double tolerance() const noexcept { return tolerance_; }
+    void set_tolerance(double t) { validate_subshape_tolerance(t, "Vertex"); tolerance_ = t; }
 private:
     math::Vec3d position_{};
     VertexId id_{0};
     ProvenanceInfo provenance_{};
+    double tolerance_{kDefaultSubshapeTolerance};
 };
 
 // Edge — connects two vertices, has radial co-edges.
@@ -150,6 +181,9 @@ public:
     // query the exact-kernel rungs consume.
     const ProvenanceInfo& provenance() const noexcept { return provenance_; }
     void set_provenance(ProvenanceInfo p) noexcept { provenance_ = p; }
+    // The per-subshape tolerance (S13): the band this edge accepts.
+    double tolerance() const noexcept { return tolerance_; }
+    void set_tolerance(double t) { validate_subshape_tolerance(t, "Edge"); tolerance_ = t; }
 
     // The NAME (ADR-0036 D1, H2-u6 morso 2): the entity's identity
     // BESIDE its address — the ShapeId (structure: creating feature
@@ -175,6 +209,7 @@ private:
     EdgeId id_{0};
     std::vector<const CoEdge*> coedges_;  // ADR-0012 radial-edge list; ADR-0021 ownership
     ProvenanceInfo provenance_{};
+    double tolerance_{kDefaultSubshapeTolerance};
     geometry::ShapeId shape_id_{};
     std::string name_{};
 };
@@ -337,6 +372,10 @@ public:
     // sampling bound; an analytic face reads exact/0.
     const ProvenanceInfo& provenance() const noexcept { return provenance_; }
     void set_provenance(ProvenanceInfo p) noexcept { provenance_ = p; }
+    // The per-subshape tolerance (S13): the band this face accepts —
+    // the SSI fit reads the PAIR's band (the max of the two faces).
+    double tolerance() const noexcept { return tolerance_; }
+    void set_tolerance(double t) { validate_subshape_tolerance(t, "Face"); tolerance_ = t; }
 
     // The NAME (ADR-0036 D1, H2-u6 morso 2): the entity's identity
     // BESIDE its address — the ShapeId (structure: creating feature
@@ -363,6 +402,7 @@ private:
     FaceId id_{0};
     bool forward_{true};
     ProvenanceInfo provenance_{};
+    double tolerance_{kDefaultSubshapeTolerance};
     geometry::ShapeId shape_id_{};
     std::string name_{};
 };

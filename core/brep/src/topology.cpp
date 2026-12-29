@@ -24,6 +24,7 @@
 #include "CAD_0/brep/topology.hpp"
 
 #include <algorithm>
+#include <string>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -71,6 +72,23 @@ ProvenanceInfo::ProvenanceInfo(Provenance k, double tol)
             " — the pairing IS the contract (exact | approximated(tol), "
             "never a fuzzy middle). Remedy: construct exact(), or declare "
             "the geometry approximated with its real bound.");
+    }
+}
+
+void validate_subshape_tolerance(double t, const char* entity) {
+    // S13: a band of zero, negative or non-finite mm is no band — the
+    // pair rule (max) would read a NaN as "not larger" and a zero as
+    // "exact", both silently. Loud, with the remedy, like every
+    // construction-time check in this file.
+    if (!(std::isfinite(t) && t > 0.0)) {
+        throw std::invalid_argument(
+            std::string(entity) +
+            "::set_tolerance: the per-subshape tolerance must be finite "
+            "and > 0 (mm), got " + std::to_string(t) +
+            " — a zero or non-finite band would decide every pair it "
+            "enters by accident. Remedy: declare a positive band (the "
+            "default is " + std::to_string(kDefaultSubshapeTolerance) +
+            " mm).");
     }
 }
 

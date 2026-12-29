@@ -273,8 +273,12 @@ struct SsiResult {
 // decision tolerance: the linear bands (tangency, coaxiality, the
 // offset classes, the frame-budget parallelism) and the cosine band
 // (axis parallelism) read the same value, each use documented at its
-// site in ssi.cpp. Pure function, deterministic (ADR-0014): same
-// operands, same bytes.
+// site in ssi.cpp. THE PAIR'S BAND (S13): that value is floored at the
+// maximum of the two faces' own tolerances (topology.hpp — 1e-7 mm by
+// default), and the oblique entry's fit targets the band itself, so a
+// face declaring a looser tolerance is decided and fitted at it; under
+// the defaults every number the suite pins is unchanged. Pure
+// function, deterministic (ADR-0014): same operands, same bytes.
 //
 // Throws std::invalid_argument for a face id either body does not
 // carry (diagnosis + remedy, the query_face culture). Everything
