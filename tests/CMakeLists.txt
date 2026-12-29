@@ -101,6 +101,7 @@ set(CAD_0_TEST_SOURCES
     # S12 (ADR-0052): the STEP AP203 writer/reader — the roundtrip, the
     # cross-check on the real corpus, the adversarial inputs.
     unit/io/test_s12_step_roundtrip.cpp
+    unit/io/test_s12_step_reader_corpus.cpp
     unit/io/test_s12_step_robustness.cpp
     main.cpp
 )
