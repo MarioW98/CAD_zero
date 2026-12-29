@@ -18,6 +18,76 @@ this file: the root `CHANGELOG.md` is the one register convention
 universal enough to live at the root. The criterion is pinned in
 CONTRIBUTING (*Where things live*).
 
+## [Unreleased]
+
+The imposed frame (2026-12-27 → 2026-12-29), one dated entry per step
+with the numbers the register carries (ADR-0053: the CHANGELOG moves
+with every step). The format is untouched throughout — NO-BUMP.
+
+### S09 — 2026-12-27 — The spline vocabulary (ADR-0049)
+
+- `bspline.hpp`: rational B-splines (de Boor on the homogeneous rows,
+  the derivative by the hodograph), three fitting doors — interpolate,
+  `fit_lsq` with the residual returned, `fit_to_tolerance` with the
+  named refusal — and the error as a first-class `Tolerance`, measured
+  on an independent 3× grid and printed in the TU.
+- Measured: the quarter circle against `CircleCurve` (radial deviation
+  ≤ 1e-12, measured 2.2e-16), the quarter ellipse against
+  `EllipseCurve` (9.0e-16), the sinusoid interpolated at 24 samples
+  under the parameter law (1.0e-05 ≤ 1e-3; the chord-length door's
+  2.6e-02 is the lesson on record), a fit at T = 1e-6 (max 6.7e-08,
+  64 controls), the parabola's LSQ residual ~9e-16.
+
+### S10 — 2026-12-27 — The oblique plane × cylinder answered (ADR-0050)
+
+- The exact section γ(θ) answered as a periodic cubic `BSpline3` at
+  the declared error ε = 1e-7 mm (measured on the witness grid: F1
+  9.097e-09, F2 2.478e-08, on 515 controls), with periodic `BSpline2`
+  p-curves in both domains (the parameter is the domain coordinate);
+  the provenance `approximated(ε)`, never laundered as exact.
+- The binary acceptance: double membership 6.0e-14 / 6.4e-14 mm (F1),
+  the independent 1024-point witness 5.118e-09 mm, the p-curves
+  coherent within ~2e-13; `SsiResult::Kind::Spline` appended (= 8),
+  the zoo digest 0x6d4ae0b321409188 unchanged; the suite 1117/1117 at
+  landing.
+
+### S11 — 2026-12-28 — The real corpus and the refusal-rate baseline (ADR-0051)
+
+- Twelve NIST MBE PMI parts (public domain, byte-identical to the
+  archive, sha256 per file in the manifest); OCCT 7.8.1 as the OFFLINE
+  oracle — twelve versioned dumps, never linked, vendored, built or
+  run in CI.
+- **The baseline v1**: 12 parts, 4,956 surface pairs over 5,542 shared
+  edges — PASS 181 (3.65 %), REJECT 4,764 (96.13 %), FAIL 11 (0.22 %);
+  the table answers 192 pairs (3.87 %). The refusal map partitioned:
+  2,238 cylinder×plane, 1,333 plane×plane, 464 API placement gaps, 394
+  toroidal rows, 98 cylinder×cylinder, 92 cone pairs, 76 non-kernel
+  surfaces, 69 cylinder×sphere. The 11 FAILs are CTC-04 edges the
+  writing system stored as B-splines (the oracle's own residual,
+  2.5e-6–1.3e-5 mm). `core/` untouched.
+
+### S12 — 2026-12-29 — The STEP AP203 writer and reader (ADR-0052)
+
+- The Part 21 grammar parsed in house (`core/io/step.hpp`,
+  `step.cpp`; no new dependency, zero oracle code). The writer is
+  canonical and deterministic — the AP203 PDM chain under
+  `CONFIG_CONTROL_DESIGN`, ids by a stable pass, `std::to_chars`, LF,
+  a fixed epoch stamp: two writes byte-identical on thirteen fixtures
+  (the box: 6,891 bytes, sha256 `4359fde5…c542`), byte-identical across
+  two processes too.
+- The reader follows the file: the length and angle units of the
+  solid's own context (six corpus parts are INCH), the edge's 3D curve
+  as the authority, every surface or curve outside the kernel's
+  vocabulary refused by name. Cross-check on the twelve parts against
+  the committed dumps: 12/12, 5,537 of the 5,542 dump pairs within
+  band, five named deltas on FTC-10 (the oracle's periodic conversion
+  of closed B-spline edges, at most 0.0053 mm); 2,435 faces — 2,170
+  placed, 265 refused by name (21 B-spline surfaces).
+- `read(write(B)) = B` on the nine analytic classes (surfaces within
+  1e-12 relative, conic edges within 1e-9 mm on a 513-point grid) and
+  on the spline door; the adversarial inputs refused by name, zero
+  crashes. The suite 1134/1134; the S11 baseline unchanged.
+
 ## [v0.1.0-alpha] — 2026-10-15
 
 First tagged release of CAD_0 — a dual-representation CAD kernel (native SDF + B-Rep) in C++20 and Python, with no third-party CAD kernel dependency.
