@@ -504,6 +504,22 @@ what those runs verify, day after day:
   solids, garbage bytes, NUL bytes, CRLF-only, a one-megabyte line) are
   all refused by name, zero crashes. NO-BUMP: the format untouched; the
   S11 baseline numbers untouched (12/4956/181/4764/11/192).
+  **Step 5 DRAFTED 2026-12-29 — THE FRAME COMPLETE**
+  (S13, AI-draft — the human review PENDING; the numbers live in the
+  CHANGELOG's S13 entry and in the two TUs): per-subshape tolerances
+  on Vertex/Edge/Face — the default the S10 band (1e-7 mm), the band
+  of a pair the max of the two, the SSI fit and the wall's decisions
+  reading it (F1 at a face's 1e-3 mm: 35 controls at 5.994e-04 mm;
+  under the default every pinned number unchanged, the S11 baseline
+  included); the sketch recipe in double — the solve stored
+  losslessly (the residual on the stored recipe 1.33e-13 relative
+  where the float32 store left 1.18e-08; the SDF fields, the
+  certificate and the native file's float32 number class the named
+  exceptions, no format bump); the ceremony thinned (ADR-0053). The
+  five steps of the frame are all drafted: what comes next — the
+  refusal map's priorities, the p-curves of a read body, the
+  B-spline surfaces, the tolerance read from the STEP file, the
+  double file — is the user's decision, taken in review.
 - The sketcher's constraint solver's whole arc is LANDED (the
   register's record lives in the Phase G row below): m2 the solver,
   m3 the workbench, m4 the persistence — nothing of the line remains

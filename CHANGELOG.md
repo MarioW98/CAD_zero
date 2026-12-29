@@ -88,6 +88,25 @@ with every step). The format is untouched throughout — NO-BUMP.
   on the spline door; the adversarial inputs refused by name, zero
   crashes. The suite 1134/1134; the S11 baseline unchanged.
 
+### S13 — 2026-12-29 — Per-subshape tolerances, the sketch in double, the short ceremony (ADR-0053)
+
+- Vertex, Edge and Face carry a tolerance (the default is the S10
+  band, 1e-7 mm); the band of a pair is the max of the two; the SSI
+  fit and the wall's decisions read the pair's band. Measured: F1
+  at the default answers S10's 515 controls at 9.097e-09 mm; one
+  face at 1e-3 mm converges in 35 controls at 5.994e-04 mm; under
+  the default every pinned number is unchanged — the S11 baseline
+  included (12/4956/181/4764/11/192).
+- The sketch recipe stores double and the solve's store-back is
+  lossless. Measured: the residual on the stored recipe 1.505e-20
+  (golden 1) and 1.328e-13 (golden 2), relative, against 1.183e-08
+  for the same recipe quantized to float32 — the store before. The
+  SDF fields, the construction certificate and the native file's
+  float32 number class are the named exceptions; no format bump.
+- ADR-0053: from this series on, a subject is at most 72 characters,
+  a body at most 20 lines, an ADR at most 30 lines, and the
+  CHANGELOG moves with every step. The suite 1143/1143.
+
 ## [v0.1.0-alpha] — 2026-10-15
 
 First tagged release of CAD_0 — a dual-representation CAD kernel (native SDF + B-Rep) in C++20 and Python, with no third-party CAD kernel dependency.
