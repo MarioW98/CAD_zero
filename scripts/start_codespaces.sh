@@ -67,6 +67,38 @@ die()  { err "$*"; exit 1; }
 # On Codespaces we have sudo without a password. In this sandbox we don't —
 # so we use the extracted .deb contents under $VNC_BIN_DIR as a fallback.
 have() { command -v "$1" >/dev/null 2>&1; }
+# Console scripts of a previous pip --user install (pip_install below).
+if [[ -d "${HOME}/.local/bin" ]]; then export PATH="${HOME}/.local/bin:${PATH}"; fi
+
+# pip install that survives PEP 668 (Debian 12+ / Ubuntu 23.04+ mark the
+# system Python "externally managed" and refuse a bare pip): the plain
+# install first; on that refusal, the user scheme with the flag the error
+# itself names. The user scheme lands the console scripts (cmake, ninja,
+# websockify) under ~/.local/bin, which goes on PATH.
+pip_install() {
+    local out
+    if out="$(python3 -m pip install --quiet "$@" 2>&1)"; then
+        printf '%s\n' "${out}" | tail -3
+        return 0
+    fi
+    if printf '%s' "${out}" | grep -q 'externally-managed-environment'; then
+        log "pip refused (externally-managed-environment, PEP 668): installing with --user --break-system-packages"
+        out="$(python3 -m pip install --quiet --user --break-system-packages "$@" 2>&1)" || {
+            printf '%s\n' "${out}" | tail -3
+            return 1
+        }
+        export PATH="${HOME}/.local/bin:${PATH}"
+        return 0
+    fi
+    printf '%s\n' "${out}" | tail -3
+    return 1
+}
+
+# Qt6 needs libEGL.so.1 even for software rendering: the app dies at
+# import without it. Present through the system loader or the staged libs.
+have_libEGL() {
+    ldconfig -p 2>/dev/null | grep -q 'libEGL\.so\.1' || [[ -f "${LIBS_DIR}/libEGL.so.1" ]]
+}
 
 # -----------------------------------------------------------------------------
 # Stop mode
@@ -93,12 +125,16 @@ log "checking environment..."
 # Xvfb (always available — system package)
 have Xvfb || die "Xvfb not found. Install with: sudo apt-get install -y xvfb"
 
-# x11vnc, fluxbox — try system first, then the extracted .deb fallback
-if ! have x11vnc; then
+# x11vnc, fluxbox — try system first, then the extracted .deb fallback.
+# The same apt install carries the CI's GL trio (ci-linux.yml: libegl1,
+# libgl1-mesa-dri, libglx-mesa0): without libEGL.so.1 the app builds and
+# then dies at import.
+if ! have x11vnc || ! have_libEGL; then
     # Try to install system-wide (works on Codespaces where sudo is passwordless)
     if have sudo && sudo -n true 2>/dev/null; then
-        log "installing x11vnc + fluxbox + libxcb-cursor0 via apt (sudo)..."
-        sudo apt-get install -y x11vnc fluxbox libxcb-cursor0 libvncserver1 2>&1 | tail -3
+        log "installing x11vnc + fluxbox + libxcb-cursor0 + the GL trio via apt (sudo)..."
+        sudo apt-get install -y x11vnc fluxbox libxcb-cursor0 libvncserver1 \
+            libegl1 libgl1-mesa-dri libglx-mesa0 2>&1 | tail -3
     fi
 fi
 if ! have x11vnc; then
@@ -122,7 +158,7 @@ fi
 # websockify — Python package
 if ! have websockify; then
     log "installing websockify via pip..."
-    python3 -m pip install --quiet websockify 2>&1 | tail -3
+    pip_install websockify
 fi
 have websockify || die "websockify not found. Install with: pip install websockify"
 
@@ -152,19 +188,35 @@ if [[ ! -d "${PROJECT_DIR}/build/python/CAD_0" ]]; then
     log "build not found — running cmake + ninja..."
     if ! have cmake; then
         log "installing cmake + ninja via pip..."
-        python3 -m pip install --quiet cmake ninja 2>&1 | tail -3
+        pip_install cmake ninja
     fi
     if ! have ninja; then
         log "installing ninja via pip..."
-        python3 -m pip install --quiet ninja 2>&1 | tail -3
+        pip_install ninja
     fi
     # Make sure PySide6 + PyOpenGL are installed (needed for the UI at runtime)
-    python3 -c "import PySide6" 2>/dev/null || python3 -m pip install --quiet PySide6 2>&1 | tail -3
-    python3 -c "import OpenGL" 2>/dev/null || python3 -m pip install --quiet PyOpenGL 2>&1 | tail -3
+    python3 -c "import PySide6" 2>/dev/null || pip_install PySide6
+    python3 -c "import OpenGL" 2>/dev/null || pip_install PyOpenGL
+    # The toolchain contract (docs/CODESPACES.md, "Toolchain note"): the
+    # kernel builds with the CI's compilers, pinned like the presets —
+    # g++-14 (linux-gcc-release) or clang++-19 (linux-clang) — never the
+    # image's default c++, which may still be gcc 11.
+    CXX=""
+    for candidate in g++-14 clang++-19; do
+        if have "${candidate}"; then CXX="${candidate}"; break; fi
+    done
+    if [[ -z "${CXX}" ]] && have sudo && sudo -n true 2>/dev/null; then
+        log "installing g++-14 via apt (sudo)..."
+        sudo apt-get install -y g++-14 2>&1 | tail -3
+        if have g++-14; then CXX="g++-14"; fi
+    fi
+    [[ -n "${CXX}" ]] || die "no CI compiler found (g++-14 or clang++-19). Install with: sudo apt-get install -y g++-14"
+    log "toolchain: ${CXX} ($("${CXX}" --version | head -1))"
     ( cd "${PROJECT_DIR}" && \
       cmake -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+        -DCMAKE_CXX_COMPILER="${CXX}" \
         -DCAD_0_BUILD_PYTHON=ON \
         -DCAD_0_BUILD_TESTING=OFF \
         -DCAD_0_BUILD_EXAMPLES=OFF \
@@ -177,7 +229,7 @@ fi
 # Python deps
 python3 -c "import PySide6, OpenGL, numpy" 2>/dev/null || {
     log "installing PySide6 + PyOpenGL + numpy via pip..."
-    python3 -m pip install --quiet PySide6 PyOpenGL numpy 2>&1 | tail -3
+    pip_install PySide6 PyOpenGL numpy
 }
 python3 -c "import PySide6, OpenGL, numpy" 2>/dev/null || {
     err "PySide6 / PyOpenGL / numpy not importable in the current python"

@@ -15,10 +15,18 @@ cd CAD_0
 
 The launcher will:
 1. Install missing system packages via `apt-get` (x11vnc, fluxbox,
-   libxcb-cursor0, libvncserver1) — uses passwordless sudo.
+   libxcb-cursor0, libvncserver1, and the CI's GL trio libegl1,
+   libgl1-mesa-dri, libglx-mesa0 — Qt6 needs `libEGL.so.1` even for
+   software rendering) — uses passwordless sudo.
 2. Install missing Python packages via `pip` (cmake, ninja, PySide6,
-   PyOpenGL, websockify, numpy).
-3. Build the C++ extension if `build/python/` doesn't exist yet.
+   PyOpenGL, websockify, numpy). On a Python marked externally managed
+   (PEP 668: Ubuntu 23.04+, Debian 12+) the bare `pip` is refused, so the
+   launcher retries with `--user --break-system-packages` and puts
+   `~/.local/bin` on `PATH`.
+3. Build the C++ extension if `build/python/` doesn't exist yet, with
+   the CI's compiler pinned like the presets (`g++-14`, or `clang++-19`
+   when that is the one installed; installed via apt when neither is
+   present). The compiler and its version are printed before cmake.
 4. Start a virtual X server (Xvfb) on display :99 at 1280x800.
 5. Start fluxbox (a lightweight window manager).
 6. Start the CAD_0 app on that display.
@@ -148,8 +156,10 @@ ctest --preset linux-gcc-release
 Rule (the "Toolchain contract" in
 `docs/audits/2026-10-13-warning-audit.md`, 2026-11-01 update): every
 warning-audit / `-Werror` change must be verified with the CI compilers
-— gcc 14 and clang 19 — before push. If your Codespace image still
-carries ubuntu-22.04 (default `g++` 11.4), install `g++-14` first:
+— gcc 14 and clang 19 — before push. The Codespaces launcher follows
+the same contract: its auto-build pins `g++-14` (or `clang++-19`) through
+`-DCMAKE_CXX_COMPILER`, never the image's default `c++`. If your Codespace
+image still carries ubuntu-22.04 (default `g++` 11.4), install `g++-14` first:
 kernel code built with gcc-11 plus `import numpy` in the same process
 needs the libstdc++ global-scope promotion that `CAD_0/__init__.py`
 performs automatically (`_promote_libstdcpp_global`) — without it,
@@ -166,6 +176,14 @@ back to the staged `.so` files under `/home/z/my-project/.libs/` — but
 those are bundled with the zip distribution only when you run the
 launcher from this sandbox. On a fresh Codespace clone, `sudo apt-get
 install -y libxcb-cursor0` is the fix.
+
+### "ImportError: libEGL.so.1: cannot open shared object file"
+
+The build succeeds and the app dies at import: Qt6 needs `libEGL.so.1`
+even for software rendering. The launcher installs the CI's GL trio
+(`libegl1`, `libgl1-mesa-dri`, `libglx-mesa0`) through the same apt step
+as x11vnc; without sudo, stage the libs under `.libs/` (the bundle
+layout) or run `sudo apt-get install -y libegl1 libgl1-mesa-dri libglx-mesa0`.
 
 ### "QOpenGLWindow: Failed to create context"
 

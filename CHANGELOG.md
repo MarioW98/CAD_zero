@@ -107,6 +107,15 @@ with every step). The format is untouched throughout — NO-BUMP.
   a body at most 20 lines, an ADR at most 30 lines, and the
   CHANGELOG moves with every step. The suite 1143/1143.
 
+### Tooling — 2026-12-30 — The Codespaces launcher door
+
+- `scripts/start_codespaces.sh` on a fresh clone: `./scripts/…` refused
+  (mode 100644); a PEP 668 Python (Ubuntu 23.04+/Debian 12+) killed the
+  bare `pip` at websockify, before the build; without `libEGL.so.1` the
+  app built and died at import. Fixed: executable bit, `pip` retried with
+  `--user --break-system-packages`, the CI's GL trio in the apt step, the
+  compiler pinned like the presets (g++-14 / clang++-19). Debian 13 verified.
+
 ## [v0.1.0-alpha] — 2026-10-15
 
 First tagged release of CAD_0 — a dual-representation CAD kernel (native SDF + B-Rep) in C++20 and Python, with no third-party CAD kernel dependency.
