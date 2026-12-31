@@ -9,7 +9,7 @@ CAD_0 is a from-scratch CAD kernel where **SDF (signed distance fields) and B-Re
 
 The long-term goal is an **open-source CAD system built without any third-party CAD kernel** ([ADR-0003](docs/adr/0003-third-party-policy.md)), so every geometric decision lives in this repository and can be tested deterministically ([ADR-0014](docs/adr/0014-floating-point-determinism.md)).
 
-> **Status — the truth, in three lines.** What exists, and the CI testifies: the **exact primitives** with true trimming, the **booleans with gates** (input contracts validated, out-of-table pairs refused actionably, every result checked against exact topological contracts), **persistent naming** — the derived name beside the address ([ADR-0036](docs/adr/0036-persistent-naming-and-shape-history.md)) — the **fillet** and the **chamfer** ([ADR-0039](docs/adr/0039-the-fillet.md)/[ADR-0045](docs/adr/0045-the-chamfer-stage-1.md)), and the sketcher's **constraint solver** ([ADR-0040](docs/adr/0040-the-sketch.md)); beside them the full SDF kernel, the sketch → extrude → subtract chain, exact mass properties, the desktop app. What does **not** exist yet — said, not hidden: **patterns**, **STEP** (Phase H), G3 free surfaces. The full record, with the roadmap and the cronaca: [docs/status/](docs/status/README.md).
+> **Status — the truth, in three lines.** What exists, and the CI testifies: the **exact primitives** with true trimming, the **booleans with gates** (input contracts validated, out-of-table pairs refused actionably, every result checked against exact topological contracts), **persistent naming** — the derived name beside the address ([ADR-0036](docs/adr/0036-persistent-naming-and-shape-history.md)) — the **fillet** and the **chamfer** ([ADR-0039](docs/adr/0039-the-fillet.md)/[ADR-0045](docs/adr/0045-the-chamfer-stage-1.md)), and the sketcher's **constraint solver** ([ADR-0040](docs/adr/0040-the-sketch.md)); beside them the full SDF kernel, the sketch → extrude → subtract chain, exact mass properties, the desktop app. What does **not** exist yet — said, not hidden: **patterns**, G3 free surfaces; the **STEP AP203 writer/reader** is drafted — in house, cross-checked on the real corpus ([ADR-0052](docs/adr/0052-the-step-writer-reader.md)) — and awaits the human review. The full record, with the roadmap and the cronaca: [docs/status/](docs/status/README.md).
 
 ## Highlights
 
@@ -222,9 +222,11 @@ See [docs/architecture/overview.md](docs/architecture/overview.md) for the full 
 | C+ | Native format + migrators, STL/OBJ import, picking, CI matrix, toolchain contract | ✅ done |
 | D | Radial-edge B-Rep topology, query operators, seam wires, convex booleans — the aligned coplanar union sewn by the overlay (H2-u5, [ADR-0037](docs/adr/0037-the-coplanar-class.md)) | ✅ done ([ADR-0021](docs/adr/0021-brep-topology-data-structure.md)–[0025](docs/adr/0025-proper-greiner-hormann.md), [0037](docs/adr/0037-the-coplanar-class.md)) |
 | E | SDF → B-Rep extraction under hard contracts; the inverse bridge's sign is the true generalized winding number, watertight-only (open meshes refused by name), evaluated hierarchically over the ε_w-bounded BVH | ✅ done ([ADR-0026](docs/adr/0026-sdf-brep-bridge.md), the sign and its hierarchy: [ADR-0035 D2.4/D2.5](docs/adr/0035-h2-numerical-taxonomy.md)) |
-| F | Modeling: boolean feature slice, sketcher MVP | ▶️ in progress — both named slices are in ([ADR-0027](docs/adr/0027-phase-f-boolean-feature-slice.md), [ADR-0030](docs/adr/0030-sketcher-mvp.md)); the constraint solver deferred with its entry criterion |
-| G | The exact B-Rep kernel — road (a), all in house | ▶️ in progress — G1 complete and closed ([ADR-0032](docs/adr/0032-g1-topology-and-exact-primitives.md)); persistent naming landed ([ADR-0036](docs/adr/0036-persistent-naming-and-shape-history.md)); G2 unit 1 of 6 landed ([ADR-0033](docs/adr/0033-g2-exact-booleans-and-first-fillet.md)) |
-| H | STEP AP203 MVP (ADR-0010) | planned |
+| F | Modeling: boolean feature slice, sketcher MVP | ▶️ in progress — both named slices are in ([ADR-0027](docs/adr/0027-phase-f-boolean-feature-slice.md), [ADR-0030](docs/adr/0030-sketcher-mvp.md)); the constraint solver landed ([ADR-0040](docs/adr/0040-the-sketch.md)) |
+| G | The exact B-Rep kernel — road (a), all in house ([ADR-0031](docs/adr/0031-exact-brep-kernel.md)) | ▶️ in progress — G1 complete and closed ([ADR-0032](docs/adr/0032-g1-topology-and-exact-primitives.md)); G2 complete and click-tested — the exact booleans ([ADR-0033](docs/adr/0033-g2-exact-booleans-and-first-fillet.md), [ADR-0038](docs/adr/0038-the-extended-booleans-act-two.md)) and the fillet ([ADR-0039](docs/adr/0039-the-fillet.md)); persistent naming ([ADR-0036](docs/adr/0036-persistent-naming-and-shape-history.md)); the fillet and chamfer with their extensions ([ADR-0043](docs/adr/0043-the-general-fillet-stage-1.md), [ADR-0045](docs/adr/0045-the-chamfer-stage-1.md)); the family census at 42/42 ([ADR-0041](docs/adr/0041-the-family-protocol.md)) |
+| H | STEP AP203 MVP ([ADR-0010](docs/adr/0010-step-scope-mvp.md)) | ▶️ the AP203 writer/reader drafted in S12 ([ADR-0052](docs/adr/0052-the-step-writer-reader.md)); the human review pending |
+
+**The imposed frame (S09–S13)** — the spline vocabulary, the oblique plane × cylinder answered at a declared error, the real-corpus baseline, the STEP door and the per-subshape tolerances with the short ceremony — is on `main` as AI-drafts, the human review pending: the decisions are [ADR-0049](docs/adr/0049-the-spline-vocabulary.md)–[ADR-0053](docs/adr/0053-the-short-ceremony.md), the state is the register's.
 
 **Platform vision** — the kernel as the geometric core of a broader CAE platform: a preprocessor's exact geometry, parametric vehicle geometry (G3, declared), and vortex/panel analysis consuming coherent surface meshes — [docs/architecture/platform-vision.md](docs/architecture/platform-vision.md). Orientation, not scope: the horizon never widens a rung.
 
@@ -232,46 +234,22 @@ The full record — the roadmap with its history and the cronaca of every rung �
 
 ## Key architectural decisions
 
-| ADR | Topic |
-|-----|-------|
-| [0001](docs/adr/0001-use-cpp20.md) | C++20 (subset) for the core kernel |
-| [0002](docs/adr/0002-dual-kernel-native-sdf.md) | SDF is a first-class native representation; `Shape` uses `std::variant` |
-| [0003](docs/adr/0003-third-party-policy.md) | No third-party CAD kernels; the license whitelist |
-| [0004](docs/adr/0004-tolerance-model.md) | Tolerance is a first-class citizen; no global epsilon |
-| [0005](docs/adr/0005-persistent-naming-early.md) | Persistent naming by genealogy + subshape tracing (NOT geometric signature) |
-| [0006](docs/adr/0006-ui-primary-pyside6.md) | PySide6 (Python) is the primary UI; Qt6 C++ removed |
-| [0007](docs/adr/0007-native-format-versioning.md) | Native format with explicit versioning + migration chain |
-| [0007a](docs/adr/0007a-binary-blob-container.md) | Binary blob container for embedded meshes (v0.2.0, "raw" encoding; zstd deferred) |
-| [0008](docs/adr/0008-simd-abstraction.md) | xsimd as SIMD abstraction; GPU backend stubbed from Phase A |
-| [0009](docs/adr/0009-threading-model.md) | oneTBB + RAII GIL guard — OFF by default, serial fallback shipped (2026-11-01 amendment) |
-| [0010](docs/adr/0010-step-scope-mvp.md) | STEP MVP scope: AP203 ed. 2, analytic-only |
-| [0011](docs/adr/0011-nanobind-vs-pybind11.md) | nanobind (not pybind11) for Python bindings |
-| [0012](docs/adr/0012-non-manifold-topology.md) | Radial-edge B-Rep topology (not half-edge) |
-| [0013](docs/adr/0013-license-compatibility.md) | Apache-2.0; CGAL GPL modules forbidden |
-| [0014](docs/adr/0014-floating-point-determinism.md) | Cross-platform FP determinism via `-ffp-contract=off` |
-| [0015](docs/adr/0015-marching-cubes.md) | Marching Cubes for SDF mesh extraction (Phase B) |
-| [0016](docs/adr/0016-vertex-welding.md) | Vertex welding via canonical edge keys (Phase B.5) |
-| [0017](docs/adr/0017-viewport-architecture.md) | Headless-first viewport architecture (Phase C) |
-| [0018](docs/adr/0018-pyside6-ui-integration.md) | PySide6 UI integration (Phase C.6-C.8) |
-| [0019](docs/adr/0019-project-rename.md) | Project rename cadforge → CAD_0 |
-| [0020](docs/adr/0020-python-bindings-build.md) | Python bindings build configuration |
-| [0021](docs/adr/0021-brep-topology-data-structure.md) | B-Rep topology data structure — radial-edge entity set, ID scheme, ownership (Phase D (a)) |
-| [0022](docs/adr/0022-brep-topology-query-operators.md) | B-Rep topology query operators + make_tetrahedron (Phase D (b)) |
-| [0023](docs/adr/0023-analytic-seam-wires-and-boolean-intersect.md) | Analytic seam wires + bool_intersect on convex polyhedra (Phase D (c)) |
-| [0024](docs/adr/0024-boolean-union-and-subtract.md) | bool_union / bool_subtract, centroid classification + identical-body shortcut (Phase D (c+)) |
-| [0025](docs/adr/0025-proper-greiner-hormann.md) | Greiner-Hormann clipping infrastructure, kept for future use (Phase D (c+) fix) |
-| [0026](docs/adr/0026-sdf-brep-bridge.md) | SDF → B-Rep bridge under hard topology contracts; the inverse's sign: the generalized winding number, watertight-only, hierarchical over the ε_w-bounded BVH (H2-u4) |
-| [0027](docs/adr/0027-phase-f-boolean-feature-slice.md) | Phase F boolean feature slice: operation nodes, FeatureId operands, id-stable undo, v0.3 recipes |
-| [0028](docs/adr/0028-sdf-bounds-smooth-blend-dilation.md) | SmoothMinSDF bounds() dilates by k/8 per blend level |
-| [0029](docs/adr/0029-twist-warp-contract.md) | The twist warp contract (implemented): bounds, σ(k, r) Lipschitz, chain-rule gradient, validation |
-| [0030](docs/adr/0030-sketcher-mvp.md) | The sketcher MVP (implemented): typed entities, extrude as a feature, v0.4; solver deferred |
-| [0031](docs/adr/0031-exact-brep-kernel.md) | The exact B-Rep kernel — the great fork (accepted: road (a), all in house) |
-| [0032](docs/adr/0032-g1-topology-and-exact-primitives.md) | G1 (implemented): true trimming, exact extrude/subtract, exact mass properties, χ = V−E+F−H |
-| [0033](docs/adr/0033-g2-exact-booleans-and-first-fillet.md) | G2 (accepted): the analytic SSI table — the table is the wall (option i); option (ii) priced, registered |
-| [0034](docs/adr/0034-h1-arithmetic-boundary.md) | H1: the arithmetic boundary — the authentic adaptive Shewchuk predicates vendored |
-| [0035](docs/adr/0035-h2-numerical-taxonomy.md) | H2: the numerical taxonomy — typed tolerances, the derived determinant band, p-curves in double |
-| [0036](docs/adr/0036-persistent-naming-and-shape-history.md) | Persistent naming and shape history (implemented): the derived name, the descent table, the resolver |
-| [0037](docs/adr/0037-the-coplanar-class.md) | The coplanar class (accepted, implemented): the contact taxonomy, the composite ε_C gate, the aligned union sewn by the overlay |
+The ten that shape the kernel most; the full table is not repeated here.
+
+| ADR | Decision |
+|-----|----------|
+| [ADR-0002](docs/adr/0002-dual-kernel-native-sdf.md) | SDF is a first-class native representation beside B-Rep; `Shape` uses `std::variant` |
+| [ADR-0003](docs/adr/0003-third-party-policy.md) | No third-party CAD kernels; the license whitelist (CGAL's GPL modules forbidden) |
+| [ADR-0004](docs/adr/0004-tolerance-model.md) | Tolerance is a first-class citizen; no global epsilon |
+| [ADR-0007](docs/adr/0007-native-format-versioning.md) | Native format with explicit versioning and a migration chain |
+| [ADR-0012](docs/adr/0012-non-manifold-topology.md) | Radial-edge B-Rep topology (not half-edge) |
+| [ADR-0014](docs/adr/0014-floating-point-determinism.md) | Cross-platform floating-point determinism via `-ffp-contract=off` |
+| [ADR-0026](docs/adr/0026-sdf-brep-bridge.md) | SDF → B-Rep extraction under hard topology contracts |
+| [ADR-0031](docs/adr/0031-exact-brep-kernel.md) | The exact B-Rep kernel built in house — the great fork |
+| [ADR-0036](docs/adr/0036-persistent-naming-and-shape-history.md) | Persistent naming: the derived name beside the address |
+| [ADR-0041](docs/adr/0041-the-family-protocol.md) | The family protocol: progress counted by families correctly supported |
+
+The complete table — every ADR from 0001 to 0053 with its title and its state, the reading order for whoever arrives new, and the map from each roadmap phase to its decisions — lives in one place: [docs/adr/README.md](docs/adr/README.md).
 
 ## Testing, determinism, CI
 
