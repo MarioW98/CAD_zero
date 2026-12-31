@@ -38,6 +38,7 @@ set(CAD_0_TEST_SOURCES
     unit/scene/test_mesh_nodes.cpp
     unit/scene/test_operations.cpp
     unit/scene/test_sketch_scene.cpp
+    unit/scene/test_sk2_m1_split.cpp
     unit/scene/test_g2_u3_m6_fillet_display.cpp
     unit/scene/test_g5_m5_multi_recipe.cpp
     unit/scene/test_g6_m5_recipe.cpp

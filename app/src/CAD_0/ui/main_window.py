@@ -536,12 +536,14 @@ class MainWindow(QMainWindow):
         (per-view state), the selector reflects the current view's
         tool on every tab change and modifies only that view's. The
         buttons call canvas.set_tool() and nothing else — every
-        gesture semantic below that call is the canvas's own.
+        gesture semantic below that call is the canvas's own. The
+        rectangle macro rides 5 (ADR-0040 D1), the split (6) is
+        SK2-m1's own editing tool — the root map's seat.
 
         With no sketch view as the current tab the selector is
         HIDDEN (the declared choice: nothing to act on, no dead
         chrome — and a hidden toolbar's shortcuts are inert too, so
-        1–4 mean nothing until a canvas is in front of the user).
+        1–6 mean nothing until a canvas is in front of the user).
         """
         from PySide6.QtGui import QActionGroup
         self._tool_actions = {}
@@ -559,10 +561,13 @@ class MainWindow(QMainWindow):
             "rectangle": "Rectangle (5): press at a corner, release "
                          "at the opposite one — 4 segments + 13 "
                          "constraints in one act (ADR-0040 D1)",
+            "split": "Split (6): one click on an entity divides it at "
+                     "the projected point — the root map follows, the "
+                     "named references rename (SK2-m1, ADR-0057)",
         }
         for tool, key in (("select", "1"), ("segment", "2"),
                           ("circle", "3"), ("arc", "4"),
-                          ("rectangle", "5")):
+                          ("rectangle", "5"), ("split", "6")):
             act = QAction(tool.capitalize(), self, checkable=True)
             act.setShortcut(QKeySequence(key))
             act.setToolTip(tips[tool])

@@ -1106,6 +1106,49 @@ void bind_scene(nb::module_& m) {
              nb::arg("id"), nb::arg("chain"), nb::arg("index"),
              "Delete an entity; removing the last entity of a chain "
              "leaves the empty chain (a legal editing state).")
+        .def("sketch_split_entity",
+             [](scene::Scene& s, std::uint32_t id, std::size_t chain,
+                std::size_t index, double x, double y) {
+                 const std::vector<std::pair<std::uint32_t,
+                                             std::uint32_t>> emitted =
+                     s.sketch_split_entity(id, chain, index,
+                                           math::Vec2d{x, y});
+                 nb::list out;
+                 for (const auto& [from, to] : emitted) {
+                     nb::tuple pair = nb::make_tuple(from, to);
+                     out.append(pair);
+                 }
+                 return out;
+             },
+             nb::arg("id"), nb::arg("chain"), nb::arg("index"),
+             nb::arg("x"), nb::arg("y"),
+             "THE SPLIT (SK2-m1, ADR-0057): one SEGMENT of a chain "
+             "divides into two consecutive segments at the picked "
+             "point's own projection — the first half keeps the "
+             "entity's position, the second is born after it, every "
+             "subsequent root shifts. Returns the EMITTED ROOT MAP, "
+             "the (from, to) entity-root pairs of the chain's whole "
+             "disposition (the roots before the divided one are "
+             "identity entries, the ones after shift by one, the "
+             "divided root itself is deliberately absent — the halves "
+             "are two, the descent decides). The map is declared to "
+             "the scene as derived state, consumed by the next "
+             "rebuild_operations pass and drained there — never "
+             "serialized. Raises RuntimeError on every refusal by "
+             "name (the non-segment classes, the joint band, the "
+             "point outside the span, a whole-entity constraint on "
+             "the divided root — each with its remedy).")
+        .def("restore_feature_references",
+             [](scene::Scene& s, std::uint32_t id,
+                const std::vector<std::string>& refs) {
+                 s.restore_feature_references(id, refs);
+             },
+             nb::arg("id"), nb::arg("refs"),
+             "The split gesture's UNDO material: write the feature "
+             "recipe's reference strings back (one string for the "
+             "single fillet/chamfer kinds, one PER ENTRY for the multi "
+             "recipes — the count never moves at a split). The "
+             "command stack's own act, never the file's format.")
         .def("sketch_closed", &scene::Scene::sketch_closed, nb::arg("id"),
              "The visible definition state: True when every chain is "
              "closed (an empty sketch is not closed). Derived, never "
@@ -1923,13 +1966,31 @@ void bind_scene(nb::module_& m) {
                  nb::list pend;
                  for (const auto id : r.pending) pend.append(id);
                  out["pending"] = pend;
+                 // THE ROOT RENAMES the pass followed (SK2-m1): the
+                 // recipe strings a pending sketch root edit moved,
+                 // with the declared map - the log's own material.
+                 nb::list ren;
+                 for (const scene::RootRenameNotice& notice :
+                      r.renamed) {
+                     nb::dict d;
+                     d["node"] = notice.node;
+                     d["from"] = notice.from;
+                     d["to"] = notice.to;
+                     d["map"] = notice.map;
+                     ren.append(d);
+                 }
+                 out["renamed"] = ren;
                  return out;
              },
              "The DAG rebuild pass: re-materialize every operation node "
              "from the current operand bodies (topological order). "
              "Returns {\"rebuilt\": count, \"dangling\": [ids], "
-             "\"pending\": [ids]}. Raises RuntimeError on cyclic "
-             "references (structurally corrupt).")
+             "\"pending\": [ids], \"renamed\": [{node, from, to, "
+             "map}]}. Raises RuntimeError on cyclic references "
+             "(structurally corrupt). The renamed list carries the "
+             "reference_renamed instances a pending sketch root edit "
+             "followed (the split's own emission - the map is consumed "
+             "and drained by THIS pass, never serialized).")
         .def("set_operation_offset",
              [](scene::Scene& s, std::uint32_t node_id,
                 float ox, float oy, float oz) {
@@ -1960,6 +2021,17 @@ void bind_scene(nb::module_& m) {
                  nb::list pend;
                  for (const auto id : r.pending) pend.append(id);
                  out["pending"] = pend;
+                 nb::list ren;
+                 for (const scene::RootRenameNotice& notice :
+                      r.renamed) {
+                     nb::dict d;
+                     d["node"] = notice.node;
+                     d["from"] = notice.from;
+                     d["to"] = notice.to;
+                     d["map"] = notice.map;
+                     ren.append(d);
+                 }
+                 out["renamed"] = ren;
                  return out;
              },
              nb::arg("node_id"), nb::arg("offset_x"), nb::arg("offset_y"),

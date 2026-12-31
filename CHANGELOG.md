@@ -183,6 +183,47 @@ with every step). The format is untouched throughout — NO-BUMP.
   per column; pytest 341 passed / 2 skipped (release and clang).
   NO-BUMP; the S11 baseline untouched.
 
+### SK2 m1 — 2027-01-01 — The split gesture and the root map it owes (ADR-0057)
+
+- THE FIRST EDIT PATH THAT SHIFTS REFERENCED ROOTS (ADR-0036 D4's
+  amendment landing its first real case): a click on a SEGMENT divides
+  it at the picked point's own projection, and the edit path EMITS THE
+  ROOT MAP — the whole disposition (the roots before the divided one
+  declared unmoved, the ones after shift +1, the divided root
+  deliberately uncovered: the halves are two, the descent decides).
+  The map is derived state: consumed by the next rebuild pass's
+  feature doors (the GATE ahead of the naive name match — the
+  positional id after a shift names a different entity, 0036 D5.4's
+  trap) and drained there, never serialized.
+- `reference_renamed` gains its FIRST AUTHORED INSTANCE (0036 D3.2's
+  registered boundary redeemed): the recipe's string follows the map
+  (ext#3:rimhi(2) -> ext#3:rimhi(3), the map rendered on the notice
+  the log carries); the ambiguous kill CLEARS the string (the doors'
+  own dead state — persistent across passes and the file); the
+  constraint operands shift with the same map, a whole-entity
+  constraint on the divided root refuses the split by name. One undo
+  entry per gesture, redo id-stable, the recipe bit-identical over an
+  N=10 cycle.
+- The probed walls, declared (the reading wins over the brief's
+  assumption): the arc/circle split is queued behind the certificate's
+  coincident-circle wall; a fillet/chamfer whose operand the split
+  re-materializes refuses at the box-family signature (an n-entity
+  prism matches the k = n−4 state and demands as many cylindrical
+  flanks) — visible, the last good body kept, NEVER relaxed.
+- Tests first: tests/unit/scene/test_sk2_m1_split.cpp (4 cases: the
+  pure function's words as the golden, the surface + the closure
+  HARD, the guide case with the D5.4 pair and the absence proof, the
+  determinism N=10 + the map never serialized);
+  bindings/python/tests/test_sk2_m1_split.py (7) and
+  test_ui_sk2_m1_split.py (3: the gesture, the undo/redo cycle, the
+  named refusals on the channel). Measured on g++-14 14.2.0, gcc debug
+  ASan/UBSan and clang 19.1.7: doctest 1168/1168 per column, ctest
+  2/2 per column; pytest 360 passed / 6 skipped on each of the release
+  and clang columns (the six: the frame-time row that the CI runner
+  never measures + the GL pair's skips, the environment's own — the
+  CI's Xvfb step is their judging column). NO-BUMP; tests/golden and
+  core/io untouched.
+
 ## [v0.1.0-alpha] — 2026-10-15
 
 First tagged release of CAD_0 — a dual-representation CAD kernel (native SDF + B-Rep) in C++20 and Python, with no third-party CAD kernel dependency.

@@ -346,4 +346,88 @@ private:
     bool hole_;
 };
 
+// --- The split (SK2-m1, ADR-0036 D4 + ADR-0057) --------------------------
+//
+// THE EDIT'S OWN GEOMETRY, pure: one entity divides into TWO at the
+// picked point's PROJECTION (the picking's own parameterization — never
+// a curve-curve intersection: that is trim's cost, SK2-m3's own
+// morso). The v1 reach is the SEGMENT: the arc and the circle REFUSE
+// by name — their halves would ride the SAME circle, and the entity
+// set's pairwise certificate refuses coincident circles outright (the
+// probed wall); widening that admission here would be laundering, so
+// the arc/circle split stays queued behind its own morso.
+//
+// The joint band is a WORLD constant (the sketch's own world, the
+// O(1)–O(10) scale the sketcher authors — never the pick radius's
+// pixels and never the solver's band: the three-worlds discipline,
+// ADR-0056): a split whose projected point lands within it of either
+// endpoint refuses — the halves would be band-short, the point is ON
+// the joint, and the honest answer is a named refusal, never a
+// degenerate entity.
+inline constexpr double kSplitJointBand = 1e-3;  // world units, the halves' floor
+
+// The split's halves: the FIRST keeps the entity's own start (and its
+// position in the chain — the roots' identity, the caller's
+// bookkeeping), the SECOND carries the end (born, the caller inserts
+// it after the first). Both inherit the orientation bit verbatim: the
+// material side never moves at a split.
+inline std::pair<SketchEntity, SketchEntity> split_sketch_entity(
+    const SketchEntity& e, const math::Vec2d& point) {
+    if (e.kind != SketchEntity::Kind::Segment) {
+        const char* kind = e.kind == SketchEntity::Kind::Circle
+                                ? "circle" : "arc";
+        const char* seat = e.kind == SketchEntity::Kind::Circle
+                                ? "a circle closes a chain by itself - it "
+                                  "has no interior joint to split at, and "
+                                  "its two half-arcs would ride the same "
+                                  "circle"
+                                : "the arc's two halves would ride the SAME "
+                                  "circle";
+        throw std::invalid_argument(
+            std::string("split_sketch_entity: the ") + kind +
+            " class is not divisible in this reach - " + seat +
+            ", and the entity set's certificate refuses coincident "
+            "circles outright (the registered wall). Remedy: split a "
+            "segment, or wait for the arc/circle split's own morso "
+            "(the certificate's extension, never relaxed here).");
+    }
+    const math::Vec2d a = e.segment.a, b = e.segment.b;
+    const math::Vec2d d{b.x - a.x, b.y - a.y};
+    const double len_sq = d.x * d.x + d.y * d.y;
+    if (!(len_sq > 0.0)) {
+        // Unreachable through validate_sketch_entity (p0 != p1), the
+        // floor stated for the direct caller.
+        throw std::invalid_argument(
+            "split_sketch_entity: the segment has zero length - "
+            "nothing to divide. Remedy: pass a validated entity.");
+    }
+    // THE PROJECTION: the picked point's own foot on the segment — the
+    // split parameter, in the recipe's double world (S13).
+    const double t =
+        ((point.x - a.x) * d.x + (point.y - a.y) * d.y) / len_sq;
+    if (t < 0.0 || t > 1.0) {
+        throw std::invalid_argument(
+            "split_sketch_entity: the point (" +
+            std::to_string(point.x) + ", " + std::to_string(point.y) +
+            ") projects OUTSIDE the entity's span (t = " +
+            std::to_string(t) + ") - there is no entity there to "
+            "split. Remedy: pick the point on the entity's own curve.");
+    }
+    const math::Vec2d m{a.x + t * d.x, a.y + t * d.y};
+    const double head = std::hypot(m.x - a.x, m.y - a.y);
+    const double tail = std::hypot(m.x - b.x, m.y - b.y);
+    if (head <= kSplitJointBand || tail <= kSplitJointBand) {
+        throw std::invalid_argument(
+            "split_sketch_entity: the projected point sits ON the "
+            "entity's joint (head = " + std::to_string(head) +
+            ", tail = " + std::to_string(tail) +
+            ", the declared band is " + std::to_string(kSplitJointBand) +
+            " world units) - a split there is a degenerate half, not "
+            "an edit. Remedy: split further inside the entity's span.");
+    }
+    return {
+        sketch_segment(a, m, e.segment.interior_left),
+        sketch_segment(m, b, e.segment.interior_left)};
+}
+
 } // namespace CAD_0::sdf

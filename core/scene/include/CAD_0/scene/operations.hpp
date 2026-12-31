@@ -55,6 +55,14 @@ struct OperationRebuildResult {
     // certificate's actionable message; recovery is the next edit
     // (close the chain) away, not a re-pick.
     std::vector<std::uint32_t> pending;
+
+    // THE ROOT RENAMES THIS PASS FOLLOWED (SK2-m1, ADR-0057): the
+    // feature recipes whose reference strings a pending sketch root
+    // edit moved - the from/to names and the declared map, the log's
+    // own material (reference_renamed, the class's first authored
+    // instances riding the real edit path). Empty when no edit was
+    // in play.
+    std::vector<RootRenameNotice> renamed;
 };
 
 namespace detail {
@@ -67,7 +75,8 @@ namespace detail {
 // loader passes a no-op — no scene exists yet).
 inline OperationRebuildResult rebuild_operations_core(
     const std::vector<SceneNode*>& nodes,
-    const std::function<void(std::uint32_t)>& notify) {
+    const std::function<void(std::uint32_t)>& notify,
+    const std::map<std::uint32_t, brep::EditContext>* root_edits = nullptr) {
     OperationRebuildResult result;
 
     auto find = [&nodes](std::uint32_t id) -> SceneNode* {
@@ -233,15 +242,24 @@ inline OperationRebuildResult rebuild_operations_core(
     // One node's refusal never kills the pass (the Phase F
     // philosophy): the last good body is KEPT and the actionable
     // reason rides the refusal field of its own kind.
+    // THE PENDING ROOT EDITS' GATE LEG (SK2-m1): the same doors now
+    // carry the declared maps - the gate resolves the recipe strings
+    // through the resolver before the naive name match is trusted (the
+    // loader's pass 2 carries none: the map is never serialized, and a
+    // load's references were made against the file's own generation).
     for (SceneNode* n : nodes) {
         if (n->chamfer_multi.has_value()) {
-            attach_chamfer_multi(*n, nodes, &old_tavole);
+            attach_chamfer_multi(*n, nodes, &old_tavole, root_edits,
+                                 &result.renamed);
         } else if (n->chamfer.has_value()) {
-            attach_chamfer(*n, nodes, &old_tavole);
+            attach_chamfer(*n, nodes, &old_tavole, root_edits,
+                           &result.renamed);
         } else if (n->fillet_multi.has_value()) {
-            attach_fillet_multi(*n, nodes, &old_tavole);
+            attach_fillet_multi(*n, nodes, &old_tavole, root_edits,
+                                &result.renamed);
         } else if (n->fillet.has_value()) {
-            attach_fillet(*n, nodes, &old_tavole);
+            attach_fillet(*n, nodes, &old_tavole, root_edits,
+                          &result.renamed);
         } else {
             continue;
         }
@@ -298,8 +316,16 @@ inline OperationRebuildResult rebuild_operations(Scene& s) {
     nodes.reserve(s.node_count());
     for (std::size_t i = 0; i < s.node_count(); ++i)
         nodes.push_back(s.node_at(i));
-    return detail::rebuild_operations_core(
-        nodes, [&s](std::uint32_t id) { s.mark_dirty(id); });
+    OperationRebuildResult result = detail::rebuild_operations_core(
+        nodes, [&s](std::uint32_t id) { s.mark_dirty(id); },
+        &s.pending_root_edits());
+    // THE DRAIN: the map is ONE transition's declaration, consumed by
+    // the pass that followed the gesture (renamed strings are current
+    // now; a refused reference's string carries its own death). A
+    // second pass never re-applies a spent map - the chase would be
+    // its own mis-reference.
+    s.clear_pending_root_edits();
+    return result;
 }
 
 // The actionable dangling/pending message for the property panel /

@@ -111,12 +111,13 @@ are read from the files themselves.
 |-----|-------|--------|
 | [ADR-0054](0054-the-extrusion-rim-and-joint-edges.md) | The extrusion's rim and joint edges: rimlo(i), rimhi(i), joint(i) | Proposed 2026-01-01 (AI-draft, the human review pending) |
 
-### The sketcher's usability (0055–0056)
+### The sketcher's usability (0055–0057)
 
 | ADR | Title | Status |
 |-----|-------|--------|
 | [ADR-0055](0055-the-gesture-inference.md) | The gesture snaps and authors its own constraints (SK1 m1) | Proposed 2026-01-01 (AI-draft, the human review pending) |
 | [ADR-0056](0056-the-three-worlds-and-the-grid.md) | The three worlds of pointing, and the grid as view state (SK2) | Proposed 2026-01-01 (AI-draft, the human review pending) |
+| [ADR-0057](0057-the-split-gesture-and-the-root-map.md) | The split gesture and the root map it owes (SK2 m1) | Proposed 2027-01-01 (AI-draft, the human review pending) |
 
 ## Reading order
 

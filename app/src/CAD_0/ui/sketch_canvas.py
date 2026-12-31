@@ -314,7 +314,7 @@ class SketchCanvas(QWidget):
     # Emitted after every committed write (the recipe changed).
     sketch_edited = Signal()
 
-    TOOLS = ("select", "segment", "circle", "arc", "rectangle")
+    TOOLS = ("select", "segment", "circle", "arc", "rectangle", "split")
 
     def __init__(self, scene, command_stack, node_id: int,
                  parent: Optional[QWidget] = None) -> None:
@@ -801,6 +801,11 @@ class SketchCanvas(QWidget):
             return
         pos = event.position()
         world = self.screen_to_world(pos.x(), pos.y())
+        if self._tool == "split":
+            # THE SPLIT GESTURE (SK2-m1): one click on an entity - the
+            # release is the whole gesture (the press only selected).
+            self._complete(self._complete_split, world)
+            return
         if self._gesture is not None:
             if self._gesture["kind"] == "segment":
                 self._complete(self._complete_segment, world,
@@ -1534,6 +1539,71 @@ class SketchCanvas(QWidget):
             return
         self._apply_inference(inf, "Rectangle macro")
 
+    # --- IL TAGLIO (SK2-m1, ADR-0057: the split + the root map) ------
+
+    def _complete_split(self, world) -> None:
+        """THE SPLIT GESTURE: one click on a chain entity divides it at
+        the projected point — TWO consecutive segments, the chain's own
+        validation never relaxed. The command carries the WHOLE act:
+        the split (the kernel's own surface computes the halves, the
+        bands, the emitted ROOT MAP — the identity entries for the
+        roots before, the shifts for the roots after, the divided root
+        deliberately uncovered), the rebuild that consumes the map
+        (the downstream recipes' references resolve in the four
+        classes: RENAMED follows and re-runs, AMBIGUOUS refuses with
+        every candidate named), the constraint operands' shift. ONE
+        undo entry restores the entities, the constraints and the
+        downstream reference strings together; the redo re-executes
+        the same split — deterministic, id-stable. Every refusal is
+        NAMED on the pinned channel (the kernel's own words: the
+        class, the band, the constraint that owns the divided whole)."""
+        hit = self._entity_at(world)
+        if hit is None:
+            self._reject(
+                "split refused: no entity within the pick radius of "
+                "({:.6g}, {:.6g}) - the tool picks an entity's own "
+                "curve. Remedy: click on the entity to "
+                "divide.".format(world[0], world[1]))
+            return
+        chain, index = hit[0], hit[1]
+        scene = self._scene
+        node_id = self._node_id
+        # THE UNDO MATERIAL, captured before anything moves: the whole
+        # recipe, the authored constraint list (its operands shift with
+        # the map), and every feature kind's reference strings (the
+        # rebuild inside the command may rename them).
+        snap_entities = self._recipe_snapshot()
+        session = self._ensure_session()
+        snap_constraints = session.constraints() if session else []
+        snap_refs = _feature_reference_snapshot(scene)
+
+        def execute():
+            # The kernel's own surface: the halves, the bands, the map's
+            # emission (declared to the scene, consumed by the rebuild
+            # below, drained there — never serialized). A refusal
+            # throws with the words; the refusal floor carries them.
+            scene.sketch_split_entity(node_id, chain, index,
+                                      world[0], world[1])
+            # The session re-hydrates from the node (the constraint
+            # operands moved with the map — the C++ side already
+            # shifted the payload; a stale session would write them
+            # back at the next constraint act).
+            self._session = None
+            self._after_write()
+
+        def undo():
+            _restore_recipe_exact(scene, node_id, snap_entities)
+            if session is not None:
+                session.restore(snap_constraints)
+            _feature_reference_restore(scene, snap_refs)
+            self._session = None
+            self._after_write()
+
+        if self._stack is not None:
+            self._stack.push(execute, undo, "Split entity")
+        else:
+            execute()
+
     def _apply_inference(self, inf, description: str) -> None:
         """The completed gesture as ONE command on the shared stack
         (ADR-0055): the kernel's class check on every entity first
@@ -1828,7 +1898,19 @@ class SketchCanvas(QWidget):
         session = self._ensure_session()
         if session is not None:
             session.refresh_bill()
-        self._scene.rebuild_operations()
+        result = self._scene.rebuild_operations()
+        # THE RENAME'S OWN LOG (SK2-m1, ADR-0036 D2: "the log says
+        # so, never silence"): a pass that followed a reference through
+        # the split's declared map says it on the pinned channel - the
+        # from/to names and the map itself, the words the user reads.
+        if isinstance(result, dict) and result.get("renamed"):
+            parts = []
+            for notice in result["renamed"]:
+                parts.append("{} -> {} (the map {})".format(
+                    notice.get("from", ""), notice.get("to", ""),
+                    notice.get("map", "")))
+            self._status_message = (
+                "the reference renamed: " + "; ".join(parts))
         self.update()
         self.sketch_edited.emit()
 
@@ -2137,3 +2219,59 @@ class SketchCanvas(QWidget):
             p.setPen(QColor("#BDBDBD"))
             p.drawText(self.rect().adjusted(8, 0, -8, -8),
                        Qt.AlignBottom | Qt.AlignRight, bill)
+
+
+# --- THE SPLIT'S UNDO MATERIAL (SK2-m1, module-side helpers) -----------
+#
+# The downstream reference strings: every feature kind's recipe read
+# whole (the split's rebuild may RENAME them - the map's follow - or
+# clear them - the ambiguous kill); the snapshot is the undo's own
+# record, the restore the command's act (the scene's one surface, never
+# the file's format).
+
+def _feature_reference_snapshot(scene) -> dict:
+    """{node id: [reference strings]} for every fillet/chamfer node of
+    the document (the single kinds one string, the multis one per
+    entry) - the whole downstream surface, captured before a split."""
+    snap = {}
+    for i in range(scene.node_count()):
+        n = scene.node_at(i)
+        if n is None:
+            continue
+        if getattr(n, "fillet_edge", ""):
+            snap[n.id] = [n.fillet_edge]
+        elif getattr(n, "chamfer_edge", ""):
+            snap[n.id] = [n.chamfer_edge]
+        elif getattr(n, "fillet_multi_entries", None):
+            snap[n.id] = [e[0] for e in n.fillet_multi_entries]
+        elif getattr(n, "chamfer_multi_entries", None):
+            snap[n.id] = [e[0] for e in n.chamfer_multi_entries]
+    return snap
+
+
+def _feature_reference_restore(scene, snap: dict) -> None:
+    """The strings written back as the undo's own act (one surface, the
+    four kinds share it). Nodes removed since the snapshot are skipped
+    (their feature died elsewhere); the removal is not the split's."""
+    for node_id, refs in snap.items():
+        if scene.get_node(node_id) is None:
+            continue
+        scene.restore_feature_references(node_id, list(refs))
+
+
+def _restore_recipe_exact(scene, node_id: int, snapshot) -> None:
+    """The split's undo half for the entities: the snapshot written back
+    EXACTLY - the entities in place, the EXTRAS removed (the born half
+    at the split), so a count-changing edit restores one-to-one."""
+    chains = scene.sketch_chains(node_id)
+    for ci in range(len(chains), len(snapshot)):
+        # A chain born after the snapshot cannot exist: the split never
+        # opens one. The belt stays for a future count-growing edit.
+        break
+    for ci, chain_entities in enumerate(snapshot):
+        current = scene.sketch_chains(node_id)
+        while len(current[ci]) > len(chain_entities):
+            scene.sketch_remove_entity(node_id, ci, len(current[ci]) - 1)
+            current = scene.sketch_chains(node_id)
+        for ei, e in enumerate(chain_entities):
+            scene.sketch_set_entity(node_id, ci, ei, e)

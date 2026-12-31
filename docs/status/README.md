@@ -558,6 +558,27 @@ what those runs verify, day after day:
   axes, batched, behind the entities — never in the recipe); the
   three worlds of pointing pinned in ADR-0056 with snap-to-grid
   registered as a future morso.
+- **SK2 m1 — THE SPLIT AND THE ROOT MAP, DRAFTED 2027-01-01**
+  (ADR-0057, AI-draft — the review PENDING): the first edit path that
+  shifts referenced roots — a click on a SEGMENT divides it at the
+  picked point's own projection — and it EMITS THE ROOT MAP
+  (ADR-0036 D4's amendment landing its first real case): the whole
+  disposition of the chain's roots, consumed by the next rebuild
+  pass's feature doors (the gate ahead of the naive name match) and
+  drained there, never serialized. `reference_renamed` gains its
+  FIRST AUTHORED INSTANCE — 0036 D3.2's registered boundary
+  redeemed: the recipe's string follows the map, the log says so;
+  the ambiguous kill clears the string (persistent across passes and
+  the file); the constraint operands shift with the same map. The
+  probed walls declared: the arc/circle split queued behind the
+  certificate's coincident-circle wall; the fillet/chamfer re-run on
+  a split operand refuses at the box-family signature (the last good
+  body kept) — never relaxed. REGISTER SURGERY DECLARED, NOT
+  APPLIED: 0036 D3.2's "v1 produces no instance" sentence becomes
+  stale with this landing; the in-place amendment applies at the
+  ACCEPTANCE act (protocol 0035 D6), not before — the mothers stay
+  as written. The ladder: SK2-m2 the deletion's map, m3 the trim,
+  m4 the extend; SK1-m2/m3 queued, not cancelled.
 - **The inverse bridge's full direction** (B-Rep → SDF) — the sign
   and the watertight contract are IN (H2-u4 m1, the generalized
   winding number), and the sign's evaluation is HIERARCHICAL since

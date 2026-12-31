@@ -48,8 +48,10 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -1377,6 +1379,218 @@ inline std::unique_ptr<brep::BRepBody> fillet_box_class_call(
     return brep::fillet_edge(body, reference, radius, naming);
 }
 
+// ---------------------------------------------------------------------------
+// THE SKETCH ROOT EDITS' GATE (SK2-m1, ADR-0036 D4's amendment landing
+// its first real case, ADR-0057): the split gesture — the first edit
+// path that SHIFTS referenced roots — EMITS THE ROOT MAP (the scene's
+// pending declaration, derived state, never serialized, drained by
+// the consuming pass). The gate is the feature doors' own consumer:
+// when a pending edit feeds the operand's genealogy, the recipe's
+// reference string resolves through the RESOLVER BEFORE the naive
+// name match is trusted — the positional id after a root shift names a
+// DIFFERENT entity (the D5.4 trap), and only the declared map tells
+// the continuator from the squatter. The four classes answer: RENAMED
+// edits the recipe's string in place (the continuator's name — the
+// field it is, never the format) and the feature re-runs; AMBIGUOUS
+// refuses with every candidate named AND CLEARS the string (the
+// reference died split: the halves are two, no single continuator —
+// the empty field is the doors' own dead state, honest across passes
+// and across the file, the reselect the only remedy); VANISHED and
+// the guard answer with their payloads. Never silence, never a guess.
+// ---------------------------------------------------------------------------
+
+// The rename's log material — the pass's report (the rebuild result
+// carries it; the log the maintainer reads says so).
+struct RootRenameNotice {
+    std::uint32_t node{0};
+    std::string from{};
+    std::string to{};
+    std::string map{};
+};
+
+// The reference's grammar holder for one operand node: the creating
+// operation's own tables (the extrude's — the wall's and the rim's
+// grammar), the instance registry (the subtract's bindings), the
+// fitted primitive's, the feature family's chain root. The same
+// sources the attach sites consult for their naming contexts, ONE
+// shape for the resolver's two generations (the spans must outlive
+// the call — the holder owns the storage).
+struct OperandDeclaration {
+    brep::naming::OperandBinding storage[2]{};
+    brep::naming::OperationNaming naming{};
+    const brep::naming::OperationNaming* ptr{nullptr};
+};
+
+inline OperandDeclaration operand_declaration_of(
+    const std::vector<SceneNode*>& nodes, const SceneNode& op) {
+    OperandDeclaration out;
+    if (op.operation.has_value() &&
+        op.operation->type == OperationType::Extrude) {
+        out.ptr = &brep::naming::kExtNaming;
+        return out;
+    }
+    if (op.operation.has_value() &&
+        op.operation->type == OperationType::Subtract) {
+        const SceneNode* target = find_node(nodes, op.operation->target);
+        const SceneNode* tool = find_node(nodes, op.operation->tool);
+        if (target == nullptr || tool == nullptr)
+            return out;  // the attach's own door refuses it loudly
+        out.storage[0] = {geometry::FeatureId{target->id},
+                          operand_naming_of(*target), false};
+        out.storage[1] = {geometry::FeatureId{tool->id},
+                          operand_naming_of(*tool), false};
+        out.naming = brep::naming::OperationNaming{
+            brep::naming::FeatureKind::Subtract, {},
+            brep::naming::kSubEdgeRoles, {out.storage, 2}};
+        out.ptr = &out.naming;
+        return out;
+    }
+    if (op.kind == NodeKind::Fillet || op.kind == NodeKind::FilletMulti ||
+        op.kind == NodeKind::Chamfer || op.kind == NodeKind::ChamferMulti) {
+        const SceneNode* root = fillet_chain_root(nodes, &op);
+        out.ptr = root == nullptr ? nullptr : operand_naming_of(*root);
+        return out;
+    }
+    out.ptr = operand_naming_of(op);
+    return out;
+}
+
+// The sketch ids that feed a node's genealogy (the recipe DAG's
+// leaves): the extrude's own sketch, the subtract's two operands, the
+// feature family's operand chain. Pure over the nodes; the guard is
+// the corrupt-file belt (the same belt fillet_chain_root wears).
+inline void sketch_ancestry_of(const std::vector<SceneNode*>& nodes,
+                               const SceneNode* n,
+                               std::set<std::uint32_t>& out_ids) {
+    std::size_t guard = 0;
+    while (n != nullptr && guard++ <= nodes.size()) {
+        if (n->kind == NodeKind::Sketch) {
+            out_ids.insert(n->id);
+            return;
+        }
+        if (n->operation.has_value()) {
+            if (n->operation->type == OperationType::Extrude) {
+                out_ids.insert(n->operation->sketch);
+                return;  // the leaf
+            }
+            for (const std::uint32_t rid : recipe_roles(*n->operation))
+                if (rid != n->id)
+                    sketch_ancestry_of(nodes, find_node(nodes, rid),
+                                       out_ids);
+            return;
+        }
+        std::uint32_t up = 0;
+        if ((n->kind == NodeKind::Fillet ||
+             n->kind == NodeKind::FilletMulti) &&
+            n->fillet_operand_id != 0)
+            up = n->fillet_operand_id;
+        else if ((n->kind == NodeKind::Chamfer ||
+                  n->kind == NodeKind::ChamferMulti) &&
+                 n->chamfer_operand_id != 0)
+            up = n->chamfer_operand_id;
+        else
+            return;
+        if (up == n->id) return;  // the corrupt-file belt
+        n = find_node(nodes, up);
+    }
+}
+
+// The gate's verdict for ONE recipe string under the pending edits.
+struct RootEditVerdict {
+    enum class Action { Proceed, Renamed, Refuse };
+    Action action{Action::Proceed};
+    std::string updated_reference{};  // Renamed: the continuator's name
+    std::string text{};               // Refuse: the class payload
+    std::string from_name{};          // Renamed: the log's material
+    std::string to_name{};
+    std::string map_text{};
+    // Refuse + true: the reference DIED (ambiguous split, vanished) —
+    // the recipe's string clears (the doors' own dead state, honest
+    // across passes and across the file); false: the boundary's own
+    // words (the string stands, the caller's remedy is operational).
+    bool clear_reference{false};
+};
+
+inline RootEditVerdict gate_pending_root_edit(
+    const std::vector<SceneNode*>& nodes, const SceneNode& operand,
+    const std::string& reference_string,
+    const std::map<std::uint32_t, brep::DescentTable>* old_tavole,
+    const std::map<std::uint32_t, brep::EditContext>& root_edits) {
+    RootEditVerdict out;
+    // The scoping: only a pending edit that feeds THIS operand's
+    // genealogy gates the reference — a map from an unrelated sketch
+    // never touches a healthy reference (a spurious remap would be its
+    // own mis-reference).
+    std::set<std::uint32_t> ancestry;
+    sketch_ancestry_of(nodes, &operand, ancestry);
+    std::vector<const brep::EditContext*> pending;
+    for (const auto& [sketch_id, ectx] : root_edits)
+        if (ancestry.count(sketch_id) != 0 && !ectx.root_map.empty())
+            pending.push_back(&ectx);
+    if (pending.empty()) return out;  // no gate: the naive match stands
+    if (pending.size() > 1) {
+        out.action = RootEditVerdict::Action::Refuse;
+        out.text =
+            "resolve: TWO pending sketch root edits feed one operand's "
+            "genealogy - the map is ONE transition's declaration, never "
+            "a pile; remedy: rebuild between the edits (one edit per "
+            "pass, the drain's own discipline).";
+        return out;
+    }
+    const brep::EditContext& ectx = *pending.front();
+    // The reference's own row in the generation it was made against
+    // (the operand's captured tavola): no row, no gate — the string
+    // was authored against the CURRENT generation (the creation flow,
+    // a post-split pick), and the naive match is honest.
+    if (old_tavole == nullptr) return out;
+    const auto lodging = old_tavole->find(operand.id);
+    if (lodging == old_tavole->end()) return out;
+    const brep::DescentRow* row = nullptr;
+    for (const brep::DescentRow& r : lodging->second.rows) {
+        if (!r.name.empty() && r.name == reference_string) {
+            row = &r;
+            break;
+        }
+    }
+    if (row == nullptr) return out;
+    // The generations: the operand's declaration on both sides (the
+    // reference's own grammar), the old side the captured tavola, the
+    // new side the current exact body.
+    const OperandDeclaration decl =
+        operand_declaration_of(nodes, operand);
+    if (decl.ptr == nullptr) return out;  // the attach's own door answers
+    std::unique_ptr<brep::BRepBody> current =
+        operand_exact_brep_quiet(operand);
+    if (current == nullptr) return out;  // the operand's own refusal answers
+    const brep::Generation old_gen{nullptr, &lodging->second, decl.ptr,
+                                   false};
+    const brep::Generation new_gen{current.get(), nullptr, decl.ptr,
+                                   false};
+    const brep::Resolution res =
+        brep::resolve(row->shape_id, old_gen, new_gen, ectx);
+    switch (res.kind) {
+    case brep::Resolution::Kind::Resolved:
+        return out;  // the naive match is honest — proceed
+    case brep::Resolution::Kind::Renamed:
+        out.action = RootEditVerdict::Action::Renamed;
+        out.updated_reference = res.renamed.to_name;
+        out.from_name = res.renamed.from_name;
+        out.to_name = res.renamed.to_name;
+        out.map_text = res.renamed.map;
+        return out;
+    default:
+        // AMBIGUOUS (the split's own divided root: every candidate
+        // named, the reselect the remedy), VANISHED, the guard — the
+        // class payload verbatim, the visible refusal state, and the
+        // reference's honest DEATH (the string clears: the doors' own
+        // dead state, never a silent resurrection on a later pass).
+        out.action = RootEditVerdict::Action::Refuse;
+        out.text = brep::resolution_text(res);
+        out.clear_reference = true;
+        return out;
+    }
+}
+
 // attach_fillet — THE FILLET'S OWN attach_operation_hybrid: ONE
 // definition for creation, the DAG pass and the loader's pass 2. The
 // discovery, the class dispatch (the operand's own kind — a subtract
@@ -1394,7 +1608,9 @@ inline std::unique_ptr<brep::BRepBody> fillet_box_class_call(
 // caller — add_fillet_node — refuses before installing anything).
 inline bool attach_fillet(
     SceneNode& n, const std::vector<SceneNode*>& nodes,
-    const std::map<std::uint32_t, brep::DescentTable>* old_tavole) {
+    const std::map<std::uint32_t, brep::DescentTable>* old_tavole,
+    const std::map<std::uint32_t, brep::EditContext>* root_edits = nullptr,
+    std::vector<RootRenameNotice>* renames = nullptr) {
     const brep::FilletRecipe& recipe = *n.fillet;
     // THE DAG IN FILE (the m4 discipline, ADR-0036 D6's own chain):
     // each recipe reads only what PRECEDES it — the discovery stops
@@ -1480,6 +1696,59 @@ inline bool attach_fillet(
                 "an address). Remedy: pick the edge from the operand "
                 "body's own query (the by-name surface) and re-run.");
         }
+        // ---- THE ROOT-EDIT GATE (SK2-m1, ADR-0036 D4's amendment +
+        // ADR-0057): the naive name match is trusted only after the
+        // machine had its say — a pending sketch root edit that feeds
+        // this operand's genealogy shifts the referenced roots, and
+        // the positional id after a shift names a DIFFERENT entity
+        // (the D5.4 trap): the gate resolves the recipe's string
+        // through the resolver, follows the RENAMED continuator (the
+        // recipe's string edited in place — the field it is), or
+        // refuses with the class payload (the string cleared when the
+        // reference died — never a silent mis-take).
+        geometry::ShapeId reference{disc.reference};
+        if (root_edits != nullptr && !root_edits->empty()) {
+            const RootEditVerdict v = gate_pending_root_edit(
+                nodes, *operand, recipe.edge_reference, old_tavole,
+                *root_edits);
+            if (v.action == RootEditVerdict::Action::Refuse) {
+                n.fillet_refusal = v.text;
+                if (v.clear_reference) n.fillet->edge_reference.clear();
+                return false;
+            }
+            if (v.action == RootEditVerdict::Action::Renamed) {
+                n.fillet->edge_reference = v.updated_reference;
+                if (renames != nullptr)
+                    renames->push_back(RootRenameNotice{
+                        n.id, v.from_name, v.to_name, v.map_text});
+                // The re-discovery under the continuator's name — the
+                // gate's ONE say per invocation: a second gate would
+                // chase the shift again (the names collide across the
+                // transition by construction).
+                const FilletDiscovery redisc = discover_fillet_operand(
+                    nodes, v.updated_reference, until);
+                if (redisc.superseded != nullptr) {
+                    n.fillet_refusal =
+                        "attach_fillet: " +
+                        fillet_vanished_words(redisc,
+                                              v.updated_reference);
+                    return false;
+                }
+                if (redisc.operand == nullptr) {
+                    throw std::invalid_argument(
+                        "attach_fillet: the recipe's edge-reference '" +
+                        v.updated_reference +
+                        "' names no edge among the features' exact sides "
+                        "- the reference is the grammar's own form, "
+                        "matched whole against the entity names (never "
+                        "parsed, never an address). Remedy: pick the edge "
+                        "from the operand body's own query (the by-name "
+                        "surface) and re-run.");
+                }
+                operand = redisc.operand;
+                reference = redisc.reference;
+            }
+        }
         // ---- The operand's exact body (the same door, deterministic).
         std::unique_ptr<brep::BRepBody> owned =
             operand_exact_brep_quiet(*operand);
@@ -1491,7 +1760,6 @@ inline bool attach_fillet(
                 "own refusal first (its hybrid_refusal carries the "
                 "reason).");
         const brep::BRepBody& operand_body = *owned;
-        const geometry::ShapeId reference = disc.reference;
         // ---- The class dispatch + the naming context, derived from
         // the operand node (the scene fact; the kernel's own
         // admission does the rest, by name, with the remedy).
@@ -1734,7 +2002,9 @@ inline std::string fillet_multi_corner_law(
 // ---------------------------------------------------------------------------
 inline bool attach_fillet_multi(
     SceneNode& n, const std::vector<SceneNode*>& nodes,
-    const std::map<std::uint32_t, brep::DescentTable>* old_tavole) {
+    const std::map<std::uint32_t, brep::DescentTable>* old_tavole,
+    const std::map<std::uint32_t, brep::EditContext>* root_edits = nullptr,
+    std::vector<RootRenameNotice>* renames = nullptr) {
     const brep::MultiFilletRecipe& recipe = *n.fillet_multi;
     // THE DAG IN FILE (the m4 discipline, the single's own): each
     // recipe reads only what PRECEDES it.
@@ -1775,18 +2045,73 @@ inline bool attach_fillet_multi(
         std::vector<Resolved> resolved;
         resolved.reserve(recipe.entries.size());
         const SceneNode* operand = nullptr;
-        for (const brep::MultiFilletEntry& entry :
-             recipe.entries) {
-            const FilletDiscovery disc =
+        for (std::size_t idx = 0; idx < recipe.entries.size();
+             ++idx) {
+            std::string entry_reference =
+                recipe.entries[idx].edge_reference;
+            FilletDiscovery disc =
                 discover_fillet_operand(
-                    nodes, entry.edge_reference, until);
+                    nodes, entry_reference, until);
             if (disc.superseded != nullptr) {
                 n.fillet_refusal =
                     "attach_fillet_multi: the entry '" +
-                    entry.edge_reference + "' - " +
+                    entry_reference + "' - " +
                     fillet_vanished_words(
-                        disc, entry.edge_reference);
+                        disc, entry_reference);
                 return false;
+            }
+            // ---- THE ROOT-EDIT GATE, per entry (the single's own
+            // shape, SK2-m1): the map follows each entry's string —
+            // the rename edits the entry's own field, the refusal
+            // carries the class payload (the entry's string cleared
+            // when the reference died), and the re-discovery rides the
+            // continuator's name.
+            if (disc.operand != nullptr && root_edits != nullptr &&
+                !root_edits->empty()) {
+                const RootEditVerdict v = gate_pending_root_edit(
+                    nodes, *disc.operand, entry_reference, old_tavole,
+                    *root_edits);
+                if (v.action == RootEditVerdict::Action::Refuse) {
+                    n.fillet_refusal =
+                        "attach_fillet_multi: the entry '" +
+                        entry_reference + "' - " + v.text;
+                    if (v.clear_reference)
+                        n.fillet_multi->entries[idx].edge_reference
+                            .clear();
+                    return false;
+                }
+                if (v.action == RootEditVerdict::Action::Renamed) {
+                    n.fillet_multi->entries[idx].edge_reference =
+                        v.updated_reference;
+                    if (renames != nullptr)
+                        renames->push_back(RootRenameNotice{
+                            n.id, v.from_name, v.to_name, v.map_text});
+                    const FilletDiscovery redisc =
+                        discover_fillet_operand(
+                            nodes, v.updated_reference, until);
+                    if (redisc.superseded != nullptr) {
+                        n.fillet_refusal =
+                            "attach_fillet_multi: the entry '" +
+                            v.updated_reference + "' - " +
+                            fillet_vanished_words(
+                                redisc, v.updated_reference);
+                        return false;
+                    }
+                    if (redisc.operand == nullptr) {
+                        throw std::invalid_argument(
+                            "attach_fillet_multi: the entry's "
+                            "edge-reference '" + v.updated_reference +
+                            "' names no edge among the features' exact "
+                            "sides - the reference is the grammar's own "
+                            "form, matched whole against the entity "
+                            "names (never parsed, never an address). "
+                            "Remedy: pick the edge from the operand "
+                            "body's own query (the by-name surface) and "
+                            "re-run.");
+                    }
+                    disc = redisc;
+                    entry_reference = v.updated_reference;
+                }
             }
             if (disc.operand == nullptr) {
                 // The dead reference: the single's own answer one
@@ -1797,7 +2122,7 @@ inline bool attach_fillet_multi(
                         for (const brep::DescentRow& row :
                              tav.rows) {
                             if (row.name.empty() ||
-                                row.name != entry.edge_reference)
+                                row.name != entry_reference)
                                 continue;
                             const SceneNode* op =
                                 find_node(nodes, oid);
@@ -1840,7 +2165,7 @@ inline bool attach_fillet_multi(
                                               new_gen, ectx);
                             n.fillet_refusal =
                                 "attach_fillet_multi: the entry '" +
-                                entry.edge_reference + "' - " +
+                                entry_reference + "' - " +
                                 brep::resolution_text(res);
                             return false;
                         }
@@ -1848,7 +2173,7 @@ inline bool attach_fillet_multi(
                 }
                 throw std::invalid_argument(
                     "attach_fillet_multi: the entry's edge-reference "
-                    "'" + entry.edge_reference +
+                    "'" + entry_reference +
                     "' names no edge among the features' exact "
                     "sides - the reference is the grammar's own "
                     "form, matched whole against the entity names "
@@ -1867,9 +2192,9 @@ inline bool attach_fillet_multi(
                     "D5.1). Remedy: author the map against a single "
                     "operand (the box or its chain).");
             Resolved r;
-            r.reference_text = entry.edge_reference;
+            r.reference_text = entry_reference;
             r.reference = disc.reference;
-            r.radius = entry.radius;
+            r.radius = recipe.entries[idx].radius;
             resolved.push_back(std::move(r));
         }
         // ---- The operand's exact body (the same door, once).
@@ -2298,7 +2623,9 @@ inline std::unique_ptr<brep::BRepBody> chamfer_box_class_call(
 // — refuses before installing anything).
 inline bool attach_chamfer(
     SceneNode& n, const std::vector<SceneNode*>& nodes,
-    const std::map<std::uint32_t, brep::DescentTable>* old_tavole) {
+    const std::map<std::uint32_t, brep::DescentTable>* old_tavole,
+    const std::map<std::uint32_t, brep::EditContext>* root_edits = nullptr,
+    std::vector<RootRenameNotice>* renames = nullptr) {
     const brep::ChamferRecipe& recipe = *n.chamfer;
     // THE DAG IN FILE: each recipe reads only what PRECEDES it.
     std::size_t until = nodes.size();
@@ -2368,6 +2695,51 @@ inline bool attach_chamfer(
                 "body's own query (the by-name surface) and re-run.");
         }
         const SceneNode* operand = disc.operand;
+        // ---- THE ROOT-EDIT GATE (SK2-m1, the fillet's own shape):
+        // the naive name match is trusted only after the machine had
+        // its say — the pending edit's map follows the RENAMED
+        // continuator (the entry's string edited in place), refuses
+        // with the class payload (the string cleared when the
+        // reference died).
+        geometry::ShapeId reference{disc.reference};
+        if (root_edits != nullptr && !root_edits->empty()) {
+            const RootEditVerdict v = gate_pending_root_edit(
+                nodes, *operand, recipe.edge_reference, old_tavole,
+                *root_edits);
+            if (v.action == RootEditVerdict::Action::Refuse) {
+                n.chamfer_refusal = v.text;
+                if (v.clear_reference) n.chamfer->edge_reference.clear();
+                return false;
+            }
+            if (v.action == RootEditVerdict::Action::Renamed) {
+                n.chamfer->edge_reference = v.updated_reference;
+                if (renames != nullptr)
+                    renames->push_back(RootRenameNotice{
+                        n.id, v.from_name, v.to_name, v.map_text});
+                const FilletDiscovery redisc = discover_fillet_operand(
+                    nodes, v.updated_reference, until);
+                if (redisc.superseded != nullptr) {
+                    n.chamfer_refusal =
+                        "attach_chamfer: " +
+                        chamfer_vanished_words(redisc,
+                                               v.updated_reference);
+                    return false;
+                }
+                if (redisc.operand == nullptr) {
+                    throw std::invalid_argument(
+                        "attach_chamfer: the recipe's edge-reference '" +
+                        v.updated_reference +
+                        "' names no edge among the features' exact "
+                        "sides - the reference is the grammar's own form, "
+                        "matched whole against the entity names (never "
+                        "parsed, never an address). Remedy: pick the edge "
+                        "from the operand body's own query (the by-name "
+                        "surface) and re-run.");
+                }
+                operand = redisc.operand;
+                reference = redisc.reference;
+            }
+        }
         std::unique_ptr<brep::BRepBody> owned =
             operand_exact_brep_quiet(*operand);
         if (owned == nullptr)
@@ -2410,7 +2782,7 @@ inline bool attach_chamfer(
                 k0 = k_guess;
         }
         std::unique_ptr<brep::BRepBody> result =
-            chamfer_box_class_call(operand_body, disc.reference,
+            chamfer_box_class_call(operand_body, reference,
                                    recipe.setback, naming);
         // The resolved edge's own geometry (read here once more, the
         // dispatch's own rule) decides the CONTEGGIO's form: a
@@ -2425,7 +2797,7 @@ inline bool attach_chamfer(
             for (brep::EdgeId k = 0;
                  k < operand_body.edge_count(); ++k) {
                 if (brep::query_edge(operand_body, k).id !=
-                    disc.reference)
+                    reference)
                     continue;
                 const auto& e = operand_body.edges[k];
                 const math::Vec3d& pa =
@@ -2633,7 +3005,9 @@ inline std::string chamfer_multi_corner_law(
 // ---------------------------------------------------------------------------
 inline bool attach_chamfer_multi(
     SceneNode& n, const std::vector<SceneNode*>& nodes,
-    const std::map<std::uint32_t, brep::DescentTable>* old_tavole) {
+    const std::map<std::uint32_t, brep::DescentTable>* old_tavole,
+    const std::map<std::uint32_t, brep::EditContext>* root_edits = nullptr,
+    std::vector<RootRenameNotice>* renames = nullptr) {
     const brep::MultiChamferRecipe& recipe = *n.chamfer_multi;
     // THE DAG IN FILE: each recipe reads only what PRECEDES it.
     std::size_t until = nodes.size();
@@ -2673,18 +3047,72 @@ inline bool attach_chamfer_multi(
         std::vector<Resolved> resolved;
         resolved.reserve(recipe.entries.size());
         const SceneNode* operand = nullptr;
-        for (const brep::MultiChamferEntry& entry :
-             recipe.entries) {
-            const FilletDiscovery disc =
+        for (std::size_t idx = 0; idx < recipe.entries.size();
+             ++idx) {
+            std::string entry_reference =
+                recipe.entries[idx].edge_reference;
+            FilletDiscovery disc =
                 discover_fillet_operand(
-                    nodes, entry.edge_reference, until);
+                    nodes, entry_reference, until);
             if (disc.superseded != nullptr) {
                 n.chamfer_refusal =
                     "attach_chamfer_multi: the entry '" +
-                    entry.edge_reference + "' - " +
+                    entry_reference + "' - " +
                     chamfer_vanished_words(
-                        disc, entry.edge_reference);
+                        disc, entry_reference);
                 return false;
+            }
+            // ---- THE ROOT-EDIT GATE, per entry (the single's own
+            // shape, SK2-m1): the map follows each entry's string —
+            // the rename edits the entry's own field, the refusal
+            // carries the class payload (the entry's string cleared
+            // when the reference died).
+            if (disc.operand != nullptr && root_edits != nullptr &&
+                !root_edits->empty()) {
+                const RootEditVerdict v = gate_pending_root_edit(
+                    nodes, *disc.operand, entry_reference, old_tavole,
+                    *root_edits);
+                if (v.action == RootEditVerdict::Action::Refuse) {
+                    n.chamfer_refusal =
+                        "attach_chamfer_multi: the entry '" +
+                        entry_reference + "' - " + v.text;
+                    if (v.clear_reference)
+                        n.chamfer_multi->entries[idx].edge_reference
+                            .clear();
+                    return false;
+                }
+                if (v.action == RootEditVerdict::Action::Renamed) {
+                    n.chamfer_multi->entries[idx].edge_reference =
+                        v.updated_reference;
+                    if (renames != nullptr)
+                        renames->push_back(RootRenameNotice{
+                            n.id, v.from_name, v.to_name, v.map_text});
+                    const FilletDiscovery redisc =
+                        discover_fillet_operand(
+                            nodes, v.updated_reference, until);
+                    if (redisc.superseded != nullptr) {
+                        n.chamfer_refusal =
+                            "attach_chamfer_multi: the entry '" +
+                            v.updated_reference + "' - " +
+                            chamfer_vanished_words(
+                                redisc, v.updated_reference);
+                        return false;
+                    }
+                    if (redisc.operand == nullptr) {
+                        throw std::invalid_argument(
+                            "attach_chamfer_multi: the entry's "
+                            "edge-reference '" + v.updated_reference +
+                            "' names no edge among the features' "
+                            "exact sides - the reference is the "
+                            "grammar's own form, matched whole against "
+                            "the entity names (never parsed, never an "
+                            "address). Remedy: pick the edge from the "
+                            "operand body's own query (the by-name "
+                            "surface) and re-run.");
+                    }
+                    disc = redisc;
+                    entry_reference = v.updated_reference;
+                }
             }
             if (disc.operand == nullptr) {
                 // The dead reference: the resolver leg when the
@@ -2695,7 +3123,7 @@ inline bool attach_chamfer_multi(
                         for (const brep::DescentRow& row :
                              tav.rows) {
                             if (row.name.empty() ||
-                                row.name != entry.edge_reference)
+                                row.name != entry_reference)
                                 continue;
                             const SceneNode* op =
                                 find_node(nodes, oid);
@@ -2738,7 +3166,7 @@ inline bool attach_chamfer_multi(
                                               new_gen, ectx);
                             n.chamfer_refusal =
                                 "attach_chamfer_multi: the entry '" +
-                                entry.edge_reference + "' - " +
+                                entry_reference + "' - " +
                                 brep::resolution_text(res);
                             return false;
                         }
@@ -2746,7 +3174,7 @@ inline bool attach_chamfer_multi(
                 }
                 throw std::invalid_argument(
                     "attach_chamfer_multi: the entry's "
-                    "edge-reference '" + entry.edge_reference +
+                    "edge-reference '" + entry_reference +
                     "' names no edge among the features' exact "
                     "sides - the reference is the grammar's own "
                     "form, matched whole against the entity names "
@@ -2765,9 +3193,9 @@ inline bool attach_chamfer_multi(
                     "D4.1). Remedy: author the map against a "
                     "single operand (the box or its chain).");
             Resolved r;
-            r.reference_text = entry.edge_reference;
+            r.reference_text = entry_reference;
             r.reference = disc.reference;
-            r.setback = entry.setback;
+            r.setback = recipe.entries[idx].setback;
             resolved.push_back(std::move(r));
         }
         // ---- The operand's exact body (the same door, once).
@@ -3226,6 +3654,241 @@ public:
             static_cast<std::ptrdiff_t>(index));
         notify(SceneChange::NodeModified, id);
         return true;
+    }
+
+    // ---- THE SPLIT (SK2-m1, ADR-0036 D4's amendment + ADR-0057) --------
+    //
+    // THE FIRST EDIT PATH THAT SHIFTS REFERENCED ROOTS. One segment of
+    // a chain divides into TWO consecutive segments at the picked
+    // point's own projection (sdf::split_sketch_entity — the pure
+    // geometry, the bands, the refusals); the halves inherit the
+    // orientation verbatim; the chain keeps its connectivity and its
+    // closure under the EXISTING validation, never one relaxed here.
+    //
+    // THE NAME DISPOSITION (the doctrine's own derivation — identity is
+    // where born): the FIRST half keeps the entity's position (the
+    // root it had), the SECOND half is BORN at the next position, and
+    // every SUBSEQUENT root of the chain shifts by one. THE EDIT PATH
+    // EMITS THE ROOT MAP — the whole disposition of the chain's roots,
+    // never a silence: the roots before the divided one are declared
+    // UNMOVED (the identity entries — the map's own no-shift
+    // declaration), the roots after it shift (+1), and the DIVIDED
+    // root itself is deliberately UNCOVERED (the halves are two: no
+    // single continuator, the descent decides, the honest class). The
+    // returned pairs are the emitted map's (from -> to) entity roots
+    // for the caller's own record; the map itself is DECLARED to the
+    // scene (derived state, consumed by the next rebuild pass's
+    // feature doors, drained there — NEVER serialized, gone at load).
+    //
+    // THE CONSTRAINTS' OWN ROOTS shift with the same map — the sketch's
+    // payload is downstream of its entities too: every operand's root
+    // moves exactly as the entity it addresses (the point operands of
+    // the divided entity follow the halves: the START endpoint stays
+    // with the first half's root, the END endpoint moves to the born
+    // half's), and a WHOLE-ENTITY operand on the divided root REFUSES
+    // the split by name (the length died with the whole — the remedy
+    // rides the message): the gesture either lands whole or refuses
+    // whole, never a half-written sketch.
+    std::vector<std::pair<std::uint32_t, std::uint32_t>>
+    sketch_split_entity(std::uint32_t id, std::size_t chain,
+                        std::size_t index, math::Vec2d point) {
+        SceneNode* n = sketch_of(id, "Scene::sketch_split_entity");
+        if (chain >= n->sketch.size() ||
+            index >= n->sketch[chain].entities.size())
+            throw std::runtime_error(
+                "Scene::sketch_split_entity: no entity at chain " +
+                std::to_string(chain) + " index " + std::to_string(index) +
+                " (the sketch has " +
+                std::to_string(n->sketch.size()) + " chains) - entities "
+                "are addressed by (chain, index), never by geometric "
+                "match (ADR-0005)");
+        // The pure division first — its refusals land BEFORE anything
+        // is written (the gesture's atomicity).
+        const auto halves =
+            sdf::split_sketch_entity(n->sketch[chain].entities[index],
+                                     point);
+        sdf::validate_sketch_entity(halves.first);
+        sdf::validate_sketch_entity(halves.second);
+
+        // ---- The constraint operands' disposition, BEFORE the move:
+        // the refusal lands whole (nothing written), the remap is the
+        // map's own arithmetic applied to the list.
+        const auto shift_ref = [&](sdf::SketchEntityRef& ref) {
+            if (ref.chain != chain) return;
+            if (ref.entity > index) ++ref.entity;
+        };
+        const auto follow_halves = [&](sdf::SketchPointRef& p) {
+            if (p.entity.chain != chain) return;
+            if (p.entity.entity > index) ++p.entity.entity;
+            else if (p.entity.entity == index && p.end ==
+                     sdf::SketchEnd::End)
+                p.entity.entity = index + 1;  // the END endpoint lives
+                                             // on the born half
+        };
+        for (sdf::SketchConstraint& c : n->sketch_constraints) {
+            const auto whole_refuses = [&](const char* what) {
+                throw std::runtime_error(
+                    std::string("Scene::sketch_split_entity: the "
+                                "constraint ('") +
+                    what + "' on chain " + std::to_string(chain) +
+                    " entity " + std::to_string(index) +
+                    ") addresses the DIVIDED entity as a whole - the "
+                    "split kills the whole it constrains, and the "
+                    "reference is never guessed. Remedy: remove the "
+                    "constraint first, or split another entity.");
+            };
+            switch (c.kind) {
+            case sdf::SketchConstraint::Kind::Coincidence:
+            case sdf::SketchConstraint::Kind::Distance:
+                follow_halves(c.a);
+                follow_halves(c.b);
+                break;
+            case sdf::SketchConstraint::Kind::Parallel:
+            case sdf::SketchConstraint::Kind::Perpendicular:
+                if (c.ea.chain == chain && c.ea.entity == index)
+                    whole_refuses("parallel/perpendicular");
+                if (c.eb.chain == chain && c.eb.entity == index)
+                    whole_refuses("parallel/perpendicular");
+                shift_ref(c.ea);
+                shift_ref(c.eb);
+                break;
+            case sdf::SketchConstraint::Kind::Tangent:
+                if (c.ea.chain == chain && c.ea.entity == index)
+                    whole_refuses("tangent");
+                if (c.eb.chain == chain && c.eb.entity == index)
+                    whole_refuses("tangent");
+                shift_ref(c.ea);
+                shift_ref(c.eb);
+                break;
+            case sdf::SketchConstraint::Kind::Length:
+                if (c.ea.chain == chain && c.ea.entity == index)
+                    whole_refuses("length");
+                shift_ref(c.ea);
+                break;
+            case sdf::SketchConstraint::Kind::Radius:
+                if (c.ea.chain == chain && c.ea.entity == index)
+                    whole_refuses("radius");
+                shift_ref(c.ea);
+                break;
+            case sdf::SketchConstraint::Kind::Pin:
+                if (c.pin.entity.chain == chain &&
+                    c.pin.entity.entity == index)
+                    whole_refuses("pin");
+                shift_ref(c.pin.entity);
+                break;
+            }
+        }
+
+        // ---- The emitted map, from the OLD count: the disposition's
+        // own arithmetic (the closure's HARD half — see the ADR's
+        // table: every old root except the divided one appears exactly
+        // once, identity or shift).
+        const std::size_t old_count =
+            n->sketch[chain].entities.size();
+        std::vector<std::pair<std::uint32_t, std::uint32_t>> emitted;
+        emitted.reserve(old_count > 0 ? old_count - 1 : 0);
+        brep::EditContext ectx;
+        for (std::size_t j = 0; j < old_count; ++j) {
+            if (j == index) continue;  // the divided root: uncovered
+            const std::uint32_t to =
+                j < index ? static_cast<std::uint32_t>(j)
+                          : static_cast<std::uint32_t>(j + 1);
+            emitted.emplace_back(static_cast<std::uint32_t>(j), to);
+            ectx.root_map.push_back(
+                {brep::naming::RootRef{
+                     geometry::FeatureId{id},
+                     brep::naming::RootKind::Entity,
+                     static_cast<std::uint32_t>(chain),
+                     static_cast<std::uint32_t>(j)},
+                 brep::naming::RootRef{
+                     geometry::FeatureId{id},
+                     brep::naming::RootKind::Entity,
+                     static_cast<std::uint32_t>(chain),
+                     to}});
+        }
+
+        // ---- The write, last: the middle insert itself.
+        n->sketch[chain].entities[index] = halves.first;
+        n->sketch[chain].entities.insert(
+            n->sketch[chain].entities.begin() +
+                static_cast<std::ptrdiff_t>(index) + 1,
+            halves.second);
+        pending_root_edits_[id] = std::move(ectx);
+        notify(SceneChange::NodeModified, id);
+        return emitted;
+    }
+
+    // The downstream reference restore (SK2-m1): the gesture's undo
+    // material — the recipe's strings written back as the command's
+    // own act (the split's rename and its ambiguous kill both edit the
+    // string in place; the undo restores what the gesture found). One
+    // surface, the four feature kinds share it: the single kinds take
+    // ONE string, the multi recipes take one PER ENTRY (the entries'
+    // count never moves at a split — only the strings).
+    void restore_feature_references(std::uint32_t id,
+                                     std::vector<std::string> refs) {
+        SceneNode* n = get_node_mut(id);
+        if (n == nullptr)
+            throw std::runtime_error(
+                "Scene::restore_feature_references: node " +
+                std::to_string(id) + " does not exist");
+        if (n->fillet.has_value()) {
+            if (refs.size() != 1)
+                throw std::runtime_error(
+                    "Scene::restore_feature_references: the fillet "
+                    "node " + std::to_string(id) + " takes ONE "
+                    "edge-reference, got " +
+                    std::to_string(refs.size()));
+            n->fillet->edge_reference = std::move(refs.front());
+        } else if (n->chamfer.has_value()) {
+            if (refs.size() != 1)
+                throw std::runtime_error(
+                    "Scene::restore_feature_references: the chamfer "
+                    "node " + std::to_string(id) + " takes ONE "
+                    "edge-reference, got " +
+                    std::to_string(refs.size()));
+            n->chamfer->edge_reference = std::move(refs.front());
+        } else if (n->fillet_multi.has_value()) {
+            if (refs.size() != n->fillet_multi->entries.size())
+                throw std::runtime_error(
+                    "Scene::restore_feature_references: the fillet "
+                    "multi node " + std::to_string(id) + " takes one "
+                    "reference PER ENTRY (the entries' count never "
+                    "moves), got " + std::to_string(refs.size()));
+            for (std::size_t i = 0; i < refs.size(); ++i)
+                n->fillet_multi->entries[i].edge_reference =
+                    std::move(refs[i]);
+        } else if (n->chamfer_multi.has_value()) {
+            if (refs.size() != n->chamfer_multi->entries.size())
+                throw std::runtime_error(
+                    "Scene::restore_feature_references: the chamfer "
+                    "multi node " + std::to_string(id) + " takes one "
+                    "reference PER ENTRY (the entries' count never "
+                    "moves), got " + std::to_string(refs.size()));
+            for (std::size_t i = 0; i < refs.size(); ++i)
+                n->chamfer_multi->entries[i].edge_reference =
+                    std::move(refs[i]);
+        } else {
+            throw std::runtime_error(
+                "Scene::restore_feature_references: node " +
+                std::to_string(id) + " (kind " +
+                node_kind_name(n->kind) + ") carries no "
+                "edge-reference recipe - the four feature kinds are "
+                "the split's own downstream (ADR-0005 honest "
+                "dispatch)");
+        }
+        notify(SceneChange::NodeModified, id);
+    }
+
+    // The pending sketch root edits (the emitted maps): the read the
+    // rebuild pass consumes, the clear that drains it. Derived state,
+    // never serialized.
+    const std::map<std::uint32_t, brep::EditContext>&
+    pending_root_edits() const noexcept {
+        return pending_root_edits_;
+    }
+    void clear_pending_root_edits() noexcept {
+        pending_root_edits_.clear();
     }
 
     // ---- The constraint list (ADR-0040 D3.1, G4 m4) --------------------
@@ -4955,6 +5618,12 @@ private:
     std::vector<SceneNode> nodes_;
     std::uint32_t next_id_{1};
     SceneChangeCallback callback_;
+
+    // THE SKETCH ROOT EDITS (SK2-m1): the maps the edit paths emit,
+    // keyed by the sketch node's id — derived state, consumed by the
+    // next rebuild pass's feature doors (the gate) and drained there;
+    // never serialized, gone at load.
+    std::map<std::uint32_t, brep::EditContext> pending_root_edits_;
 
     // The sketch payload accessor every sketch_* entry goes through —
     // honest dispatch, loudly: entity editing on a box or an imported
