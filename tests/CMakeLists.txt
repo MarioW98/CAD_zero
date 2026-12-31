@@ -23,6 +23,7 @@ set(CAD_0_TEST_SOURCES
     unit/sdf/test_sketch2d_profile.cpp
     unit/sdf/test_sketch2d_extrude.cpp
     unit/sdf/test_sketch2d_solver.cpp
+    unit/sdf/test_sk1_m1_inference.cpp
     # S13: the sketch storage in double — the residual on the stored
     # recipe <= 1e-12 relative, the float32 witness above the pin.
     unit/sdf/test_s13_sketch_double.cpp

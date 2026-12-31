@@ -135,6 +135,26 @@ with every step). The format is untouched throughout — NO-BUMP.
   where they read empty. `circle_edges`, every face digest and
   `tests/golden/` are untouched.
 
+### SK1 m1 — 2026-01-01 — The gesture snaps and authors its own constraints (ADR-0055)
+
+- `core/sdf/sketch_inference.hpp`: `infer_gesture`, a PURE function —
+  the typed gesture snaps to the recipe's notable points within 8 px and
+  to an axis within 2° (the display world's bands, never the solver's); a
+  point landing on an ENDPOINT authors its coincidence, pre-admitted at
+  the gesture — a redundant proposal declined with the admission's words,
+  a centre/midpoint/quadrant a VALUE snap declined by name. The canvas
+  applies it in ONE undoable command, id-stable at the redo; Shift
+  suppresses every snap (D5.4's Shift-accept inverted). The H/V snap is
+  a value: the vocabulary owns no axes row (ADR-0040 D1).
+- Tests first: `test_sk1_m1_inference.cpp` (13 cases, 237 assertions —
+  the naive float-equality snap and the add-everything inference captured
+  RED); the pytest twin through the scene (6: entity + constraints, ONE
+  undo, redo id-stable, the recipe byte-identical to a re-drawn gesture).
+- Measured on g++-14 14.2.0, gcc debug ASan/UBSan and clang 19.1.7:
+  doctest 1164/1164 (1,613,140 assertions) per column, ctest 2/2 per
+  column, zero sanitizer reports; pytest 331 passed / 2 skipped (release
+  and clang; the debug member PASS). NO-BUMP; the S11 baseline untouched.
+
 ## [v0.1.0-alpha] — 2026-10-15
 
 First tagged release of CAD_0 — a dual-representation CAD kernel (native SDF + B-Rep) in C++20 and Python, with no third-party CAD kernel dependency.

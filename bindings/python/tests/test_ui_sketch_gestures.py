@@ -9,7 +9,7 @@
 #   D5.1 creation        -> test_gesture_creation_writes_named_params
 #   D5.1 abort           -> test_abort_is_not_an_undo
 #   D5.5 out-of-class    -> test_out_of_class_input_refused_visible
-#   D5.4 suggestions     -> test_suggestion_refused_and_accepted
+#   D5.4/ADR-0055 snaps   -> test_the_snap_is_the_default_shift_suppresses
 #   D5.2 handle drag     -> test_handle_drag_one_undo_dag_regen
 #   D5.2/5.3 via-agnostic-> test_text_edit_same_route_bit_identical
 #   D5.3 definition state-> test_open_chain_amber_extrude_refused_closed
@@ -283,54 +283,62 @@ def test_out_of_class_input_refused_visible(sketch_app):
 
 
 @pytest.mark.skipif(not _pyside6_available(), reason="PySide6 not installed")
-def test_suggestion_refused_and_accepted(sketch_app):
-    """D5.4/D6: a candidate under threshold, release WITHOUT SHIFT ->
-    the recipe holds the pointer's raw values byte-for-byte, no
-    hidden write, no structural change; WITH SHIFT -> the candidate's
-    values, explicit, and the accepted coincidence appends the entity
-    to the connected chain (the structural effect)."""
+def test_the_snap_is_the_default_shift_suppresses(sketch_app):
+    """D5.4 as ADR-0055 amended it: the snap is the DEFAULT — a release
+    inside the kernel's bands lands on the value (the H/V VALUE, the
+    endpoint with its coincidence) — and SHIFT suppresses it, writing
+    the pointer's raw values with nothing inferred. D5.4's SHIFT-accept
+    is inverted; the suggestions are no longer offers."""
     win = sketch_app
     _sid, _canvas = _open_canvas(win)   # a first sketch (untouched)
     sid = _seed_sketch(win, [_seg_chain([(0.0, 0.0), (2.0, 0.0)])])
     canvas = _canvas_for(win, sid)
 
-    # A horizontal candidate is under threshold (|dy| = 3 px < 6):
-    # press (100,300) -> world (-5, 0); release (300,297) -> world
-    # (-5/3, 0.05). Without SHIFT the raw y is written verbatim — no
-    # auto-flatten, no hidden state, and the entity opens its OWN
-    # chain (no structural effect without acceptance).
+    # NEAR the horizontal (|dy| = 3 px at 240 px of run — inside the
+    # 2° band): press (100,300) -> world (-5, 0); release (300,297) ->
+    # world (-5/3, 0.05). The H/V VALUE snap: y1 := y0, written and
+    # named; no constraint (the axes family is queued); the entity
+    # opens its OWN chain (no endpoint involved).
     _draw_segment(canvas, (100, 300), (300, 297))
     chains = win._scene.sketch_chains(sid)
     assert len(chains) == 2
     seg = chains[1][0]
     assert seg["a"][0] == pytest.approx(-5.0, abs=1e-6)
     assert seg["a"][1] == pytest.approx(0.0, abs=1e-6)
-    assert seg["b"][1] == pytest.approx(0.05, abs=1e-6)
-    assert seg["b"][1] != pytest.approx(seg["a"][1], abs=1e-9)
+    assert seg["b"][1] == pytest.approx(seg["a"][1], abs=1e-9)
+    assert canvas.inference_message().startswith("horizontal: y1 := y0")
+    assert win._sketch_sessions[sid].constraint_count() == 0
 
-    # With SHIFT: the candidate's value is written (y1 = y0).
+    # The SAME release with SHIFT: the pointer's raw values, verbatim.
     _draw_segment(canvas, (100, 350), (300, 347), shift=True)
-    chains = win._scene.sketch_chains(sid)
-    seg2 = chains[2][0]
-    assert seg2["b"][1] == pytest.approx(seg2["a"][1], abs=1e-6)
+    seg2 = win._scene.sketch_chains(sid)[2][0]
+    assert seg2["b"][1] == pytest.approx(seg2["a"][1] + 0.05, abs=1e-6)
+    assert seg2["b"][1] != pytest.approx(seg2["a"][1], abs=1e-9)
+    assert canvas.inference_message() == ""
 
-    # The accepted endpoint coincidence: release within 8 px of the
-    # seeded segment's start (0,0) = screen (400,300), WITH SHIFT ->
-    # the new endpoint is exactly (0,0) and the entity joins chain 0.
-    _draw_segment(canvas, (150, 450), (403, 303), shift=True)
+    # The endpoint coincidence: release within 8 px of the seeded
+    # segment's start (0,0) = screen (400,300) -> the new endpoint is
+    # exactly (0,0), the entity joins chain 0, and the coincidence is
+    # AUTHORED by the gesture (the recipe's own constraint).
+    _draw_segment(canvas, (150, 450), (403, 303))
     chains = win._scene.sketch_chains(sid)
     assert len(chains) == 3
     closing = chains[0][1]
-    assert closing["b"] == (0.0, 0.0)  # the candidate's exact value
+    assert closing["b"] == (0.0, 0.0)  # the snap's exact value
+    session = win._sketch_sessions[sid]
+    assert session.constraint_count() == 1
+    assert "the end's coincidence authored" in canvas.inference_message()
 
-    # The same release WITHOUT SHIFT: raw values, a separate chain.
-    _draw_segment(canvas, (150, 500), (403, 303))
+    # The same release WITH SHIFT: raw values, a separate chain, no
+    # constraint.
+    _draw_segment(canvas, (150, 500), (403, 303), shift=True)
     chains = win._scene.sketch_chains(sid)
     assert len(chains) == 4
     raw = chains[3][0]
     assert raw["b"] != (0.0, 0.0)    # the pointer's raw position
     assert raw["b"][0] == pytest.approx(0.05, abs=1e-6)
     assert raw["b"][1] == pytest.approx(-0.05, abs=1e-6)
+    assert session.constraint_count() == 1   # nothing more authored
 
 
 @pytest.mark.skipif(not _pyside6_available(), reason="PySide6 not installed")
@@ -458,10 +466,10 @@ def test_open_chain_amber_extrude_refused_closed(sketch_app):
     assert "segment[chain 0 #" in refusal
 
     # The closing segment: press at (0.5,2) [the chain's end],
-    # release within 8 px of (0,0) [the chain's start] WITH SHIFT ->
-    # the accepted coincidence (the nearest candidate here) writes
-    # (0,0) exactly and appends the entity to chain 0.
-    _draw_segment(canvas, (430, 180), (402, 302), shift=True)
+    # release within 8 px of (0,0) [the chain's start] -> the snap
+    # (the default since ADR-0055) writes (0,0) exactly, appends the
+    # entity to chain 0 and authors the joint coincidences.
+    _draw_segment(canvas, (430, 180), (402, 302))
     assert win._scene.sketch_closed(sid)
     assert set(canvas.entity_aspects().values()) == {"outer_closed"}
 

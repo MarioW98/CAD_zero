@@ -454,16 +454,18 @@ def test_the_classes_on_screen_not_solvable_and_over_constrained(workbench_app):
     _draw_segment(canvas, (0.0, 3.0), (0.0, 0.0))     # s2: C -> A
     assert win._scene.sketch_closed(sid)
 
-    # The three coincidences (the chain's joints) — the armed pick.
-    _armed_two_clicks(win, canvas, "coincidence",
-                      (4.0, 0.0), (4.0, 0.0))   # s0.end ~ s1.start
-    _armed_two_clicks(win, canvas, "coincidence",
-                      (0.0, 3.0), (0.0, 3.0))   # s1.end ~ s2.start
-    _armed_two_clicks(win, canvas, "coincidence",
-                      (0.0, 0.0), (0.0, 0.0))   # s2.end ~ s0.start
+    # The three coincidences (the chain's joints) were AUTHORED BY THE
+    # GESTURES (ADR-0055): each segment started or ended on an existing
+    # endpoint. The armed pick on a joint is now the REDUNDANT one —
+    # refused at the admission, the words visible, the count unmoved.
     session = win._sketch_sessions[sid]
     assert session.constraint_count() == 3
     assert canvas.bill_text() == "12 - 6 = 6 free"
+    _armed_two_clicks(win, canvas, "coincidence",
+                      (4.0, 0.0), (4.0, 0.0))   # s0.end ~ s1.start
+    assert session.constraint_count() == 3
+    assert canvas.feedback_text().startswith("sketch_over_constrained: ")
+    assert "REDUNDANT" in canvas.feedback_text()
 
     # The three pins (x_A, y_A, y_B — at the drawn values, exactly 0).
     _select_entity(canvas, (2.0, 0.0))
@@ -504,7 +506,7 @@ def test_the_classes_on_screen_not_solvable_and_over_constrained(workbench_app):
     words = canvas.feedback_text()
     assert words.startswith("sketch_not_solvable — ")
     assert "the largest violation 0.166667" in words
-    assert "the coincidence on (s0.end = s1.start), row 1" in words
+    assert "the coincidence on (s1.start = s0.end), row 1" in words
     assert "|F| = 0.408248" in words
     assert "4+5 < 10 — no triangle with these sides exists" in words
     assert "the recipe untouched" in words
@@ -557,25 +559,24 @@ def test_the_classes_on_screen_not_solvable_and_over_constrained(workbench_app):
 
 
 # ===========================================================================
-# 4. THE SUGGESTIONS UNCHANGED — value-offers forever
+# 4. THE H/V SNAP — a VALUE, never a constraint (ADR-0055)
 # ===========================================================================
 
-def test_the_suggestions_stay_value_offers(workbench_app):
-    """A gesture NEAR a suggestion (the near-horizontal release,
-    inside the 6 px H/V band) writes the pointer's raw values
-    verbatim — and the accepted one (SHIFT) writes the offered VALUE.
-    Neither EVER writes a constraint: the value-offers stay
-    value-offers until the axes family lands (ADR-0040 D1's promise,
-    pinned here). The test pins it on the graph: the constraint list
-    stays EMPTY."""
+def test_the_hv_snap_is_a_value_not_a_constraint(workbench_app):
+    """A gesture NEAR the horizontal (the release inside the 2° band)
+    writes the anchor's y — the H/V VALUE snap, the default since
+    ADR-0055 — and SHIFT writes the pointer's raw values. Neither
+    EVER writes a constraint: the axes family is queued (ADR-0040
+    D1's promise, kept). The test pins it on the graph: the
+    constraint list stays EMPTY."""
     win = workbench_app
     sid, canvas = _open_canvas(win)
 
-    # NEAR the horizontal suggestion, no SHIFT: the raw values land
-    # (y0 != y1 — the offer was never taken, let alone constrained).
-    # The release at world y = 0.05 is 3 px above the anchor — inside
-    # the 6 px H/V band, and its screen position quantizes exactly.
-    _draw_segment(canvas, (0.0, 0.0), (4.0, 0.05), shift=False)
+    # NEAR the horizontal, WITH SHIFT: the raw values land (y0 != y1
+    # — the snap suppressed, nothing inferred).
+    # The release at world y = 0.05 is 3 px above the anchor, and its
+    # screen position quantizes exactly.
+    _draw_segment(canvas, (0.0, 0.0), (4.0, 0.05), shift=True)
     session = win._sketch_sessions[sid]
     assert session.constraint_count() == 0        # NOTHING in the graph
     e = _seg(win, sid, 0, 0)
@@ -584,15 +585,16 @@ def test_the_suggestions_stay_value_offers(workbench_app):
     assert e["a"][1] != e["b"][1]
     assert canvas.bill_text() == "4 - 0 = 4 free"
 
-    # The SECOND segment, WITH the SHIFT acceptance: the offered
-    # VALUE is written (y exactly the anchor's) — a value, NOT a
-    # relation. The graph still carries no constraint.
-    _draw_segment(canvas, (0.0, 1.0), (4.0, 1.03), shift=True)
+    # The SECOND segment, no SHIFT: the H/V VALUE is written (y
+    # exactly the anchor's) — a value, NOT a relation, and named on
+    # the canvas. The graph still carries no constraint.
+    _draw_segment(canvas, (0.0, 1.0), (4.0, 1.03))
     assert session.constraint_count() == 0        # still NOTHING
     e2 = _seg(win, sid, 1, 0)
-    # the accepted H offer wrote the anchor's y verbatim
+    # the H/V snap wrote the anchor's y verbatim
     assert e2["a"][1] == pytest.approx(1.0, abs=1e-9)
     assert e2["b"][1] == pytest.approx(1.0, abs=1e-9)
+    assert canvas.inference_message().startswith("horizontal: y1 := y0 = 1")
     assert canvas.bill_text() == "8 - 0 = 8 free"
 
     # And the graph's own voice: an independent model confirms —

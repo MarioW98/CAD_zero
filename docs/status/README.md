@@ -526,6 +526,18 @@ what those runs verify, day after day:
   open but the queue's own families (symmetry, alignment, axes,
   equations — each with its entry criterion, ADR-0040 D1's no-date
   list).
+- **SK1 m1 — the gesture's inference DRAFTED 2026-01-01** (ADR-0055,
+  AI-draft — the human review and the click-test PENDING; the numbers
+  live in the CHANGELOG's entry and in the TU): a sketch gesture snaps
+  to the recipe's notable points within 8 px and to an axis within 2°,
+  and authors the coincidences the vocabulary owns — pre-admitted at
+  the gesture, a redundant proposal declined by name, every declined
+  one visible; ONE undo entry for entity and constraints, id-stable
+  at the redo. This is the USABILITY axis (SK1: m1 the snapping and
+  the inference, m2 the DoF colours, m3 the inline dimensions; the
+  queue behind it: SK2 trim/extend/split, SK3 the new constraint
+  families, SK5 the sketch on a face): it does NOT move the S11
+  baseline (96% REJECT) — said, not hidden.
 - **The inverse bridge's full direction** (B-Rep → SDF) — the sign
   and the watertight contract are IN (H2-u4 m1, the generalized
   winding number), and the sign's evaluation is HIERARCHICAL since

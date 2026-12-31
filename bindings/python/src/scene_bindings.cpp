@@ -22,6 +22,7 @@
 #include "CAD_0/sdf/sketch_entities.hpp"
 #include "CAD_0/sdf/sketch_profile.hpp"
 #include "CAD_0/sdf/sketch_solver.hpp"
+#include "CAD_0/sdf/sketch_inference.hpp"
 #include "CAD_0/brep/topology.hpp"
 #include "CAD_0/math/vec.hpp"
 #include "CAD_0/math/quat.hpp"
@@ -531,6 +532,42 @@ void bind_scene(nb::module_& m) {
             case sdf::SketchEntity::Kind::Arc:     return "arc";
             }
             return "?";
+        })
+        // The recipe's own fields, read-only (ADR-0055: the inference
+        // hands the canvas native entities — the readers let the
+        // canvas and the tests look at what a gesture authored).
+        .def_prop_ro("interior_left", [](const sdf::SketchEntity& e) {
+            return e.segment.interior_left;
+        })
+        .def_prop_ro("hole", [](const sdf::SketchEntity& e) {
+            return e.kind == sdf::SketchEntity::Kind::Segment
+                       ? false
+                       : (e.kind == sdf::SketchEntity::Kind::Circle
+                              ? e.circle.hole
+                              : e.arc.hole);
+        })
+        .def_prop_ro("radius", [](const sdf::SketchEntity& e) {
+            return e.kind == sdf::SketchEntity::Kind::Circle
+                       ? e.circle.radius
+                       : e.arc.radius;
+        })
+        .def_prop_ro("arc_start_angle", [](const sdf::SketchEntity& e) {
+            return e.arc.start_angle;
+        })
+        .def_prop_ro("arc_sweep", [](const sdf::SketchEntity& e) {
+            return e.arc.sweep;
+        })
+        .def_prop_ro("segment_a", [](const sdf::SketchEntity& e) {
+            return std::make_tuple(e.segment.a.x, e.segment.a.y);
+        })
+        .def_prop_ro("segment_b", [](const sdf::SketchEntity& e) {
+            return std::make_tuple(e.segment.b.x, e.segment.b.y);
+        })
+        .def_prop_ro("center", [](const sdf::SketchEntity& e) {
+            const auto& c = e.kind == sdf::SketchEntity::Kind::Circle
+                                ? e.circle.center
+                                : e.arc.center;
+            return std::make_tuple(c.x, c.y);
         });
 
     scene_mod.def("sketch_segment",
@@ -724,6 +761,113 @@ void bind_scene(nb::module_& m) {
         "(the side the center is on): +1 ESTERNO / -1 INTERNO. "
         "Derived at creation, pinned in the recipe, consumed by the "
         "solver, never chosen.");
+
+    // ---- The gesture's inference (ADR-0055, SK1 m1) --------------------
+    //
+    // A PURE function of the kernel: the typed gesture and the recipe
+    // become the entities, the chain, the admitted constraints and the
+    // declined proposals. The canvas consumes it through this surface
+    // and never contains the inference; the TU and the pytest twin
+    // exercise the same function headless.
+    scene_mod.attr("kSnapPointPx") = sdf::kSnapPointPx;
+    scene_mod.attr("kSnapHvAngleRad") = sdf::kSnapHvAngleRad;
+
+    nb::class_<sdf::NotablePoint>(scene_mod, "NotablePoint")
+        .def_prop_ro("kind", [](const sdf::NotablePoint& p) {
+            switch (p.kind) {
+            case sdf::NotableKind::Endpoint: return "endpoint";
+            case sdf::NotableKind::Center:   return "center";
+            case sdf::NotableKind::Midpoint: return "midpoint";
+            case sdf::NotableKind::Quadrant: return "quadrant";
+            }
+            return "?";
+        })
+        .def_ro("entity", &sdf::NotablePoint::entity)
+        .def_ro("is_end", &sdf::NotablePoint::is_end)
+        .def_ro("quadrant", &sdf::NotablePoint::quadrant)
+        .def_ro("x", &sdf::NotablePoint::x)
+        .def_ro("y", &sdf::NotablePoint::y);
+
+    scene_mod.def("notable_points", &sdf::notable_points,
+        nb::arg("chains"),
+        "Every notable point of the recipe in the fixed order (chain, "
+        "entity, kind: endpoints, centre, midpoint, quadrants CCW) — "
+        "the snap's material, the enumeration the tie-break's key.");
+    scene_mod.def("notable_label", &sdf::notable_label,
+        nb::arg("chains"), nb::arg("point"),
+        "A notable point's render (the entity label is the solver's own).");
+
+    nb::class_<sdf::PointSnap>(scene_mod, "PointSnap")
+        .def_ro("snapped", &sdf::PointSnap::snapped)
+        .def_ro("target", &sdf::PointSnap::target)
+        .def_ro("distance_px", &sdf::PointSnap::distance_px);
+
+    scene_mod.def("snap_point", &sdf::snap_point,
+        nb::arg("points"), nb::arg("x"), nb::arg("y"),
+        nb::arg("world_per_px"), nb::arg("radius_px") = sdf::kSnapPointPx,
+        "The nearest notable point within radius_px (the boundary "
+        "included; a tie goes to the earlier in the fixed order). The "
+        "display world's door: distances in PIXELS through the view's "
+        "scale — never the solver's bands.");
+
+    nb::class_<sdf::SnapBands>(scene_mod, "SnapBands")
+        .def(nb::init<>())
+        .def_rw("point_radius_px", &sdf::SnapBands::point_radius_px)
+        .def_rw("hv_angle_rad", &sdf::SnapBands::hv_angle_rad);
+
+    nb::class_<sdf::SketchGesture>(scene_mod, "SketchGesture")
+        .def(nb::init<>())
+        .def_prop_rw("kind",
+            [](const sdf::SketchGesture& g) {
+                switch (g.kind) {
+                case sdf::SketchGesture::Kind::Segment:   return "segment";
+                case sdf::SketchGesture::Kind::Circle:    return "circle";
+                case sdf::SketchGesture::Kind::Arc:       return "arc";
+                case sdf::SketchGesture::Kind::Rectangle: return "rectangle";
+                }
+                return "?";
+            },
+            [](sdf::SketchGesture& g, const std::string& k) {
+                if (k == "segment")        g.kind = sdf::SketchGesture::Kind::Segment;
+                else if (k == "circle")    g.kind = sdf::SketchGesture::Kind::Circle;
+                else if (k == "arc")       g.kind = sdf::SketchGesture::Kind::Arc;
+                else if (k == "rectangle") g.kind = sdf::SketchGesture::Kind::Rectangle;
+                else throw std::invalid_argument("SketchGesture.kind: unknown '" + k + "'");
+            })
+        .def_rw("ax", &sdf::SketchGesture::ax)
+        .def_rw("ay", &sdf::SketchGesture::ay)
+        .def_rw("bx", &sdf::SketchGesture::bx)
+        .def_rw("by", &sdf::SketchGesture::by)
+        .def_rw("cx", &sdf::SketchGesture::cx)
+        .def_rw("cy", &sdf::SketchGesture::cy);
+
+    nb::class_<sdf::GestureProposal>(scene_mod, "GestureProposal")
+        .def_ro("what", &sdf::GestureProposal::what)
+        .def_ro("constraint", &sdf::GestureProposal::constraint)
+        .def_ro("admitted", &sdf::GestureProposal::admitted)
+        .def_ro("reason", &sdf::GestureProposal::reason);
+
+    nb::class_<sdf::GestureInference>(scene_mod, "GestureInference")
+        .def_ro("entities", &sdf::GestureInference::entities)
+        .def_ro("chain_target", &sdf::GestureInference::chain_target)
+        .def_ro("constraints", &sdf::GestureInference::constraints)
+        .def_ro("declined", &sdf::GestureInference::declined)
+        .def_ro("notes", &sdf::GestureInference::notes)
+        .def_ro("refusal", &sdf::GestureInference::refusal);
+
+    scene_mod.def("infer_gesture", &sdf::infer_gesture,
+        nb::arg("chains"), nb::arg("authored"), nb::arg("gesture"),
+        nb::arg("world_per_px"), nb::arg("bands") = sdf::SnapBands{},
+        nb::arg("snaps_enabled") = true,
+        "THE GESTURE'S INFERENCE (ADR-0055) — pure: the recipe and the "
+        "typed gesture become the entities (snapped to the notable "
+        "points within the pixel radius; a segment's free end squared "
+        "to the axis within the angular band — a VALUE, the axes "
+        "family being queued), the chain they join, the coincidences "
+        "the vocabulary owns PRE-ADMITTED at the gesture (a redundant "
+        "one is declined with the admission's message), every declined "
+        "proposal with its reason, and the words. snaps_enabled false "
+        "writes the pointer's raw values and infers no constraint.");
 
     nb::class_<sdf::SketchBill>(scene_mod, "SketchBill")
         .def_ro("dof", &sdf::SketchBill::dof)

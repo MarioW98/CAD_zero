@@ -30,9 +30,14 @@ solve/admission's answer, the register's own vocabulary). The
 rectangle macro is the one new TOOL (D1's composition: four
 segments + thirteen constraints in ONE act); the constraint
 gestures arm a two-step pick (the selection-driven menu's better
-half). The D5.1–D5.5 rules below are NOT touched: the suggestions
-stay value-offers FOREVER (the axes family is queued, ADR-0040
-D1's promise — a suggestion never writes a constraint).
+half). The D5.1–D5.5 rules below are NOT touched, save D5.4 as
+ADR-0055 (SK1 m1) amended it: the gesture's points SNAP — to the
+recipe's notable points within the kernel's pixel radius, to an axis
+within its angular band — and a point landing on an ENDPOINT authors
+the coincidence (pre-admitted at the gesture). The kernel's pure
+``infer_gesture`` decides; this canvas converts and applies. The H/V
+snap stays a VALUE (the axes family is queued, ADR-0040 D1) and Shift
+suppresses every snap.
 
 Class validation (D5.5) calls the KERNEL's predicates through the
 bindings — ``scene.sketch_entity_error`` — never a UI-side rulebook.
@@ -67,9 +72,11 @@ COLOR_REJECTION = QColor("#FF6E6E")      # canvas status bar, until next gesture
 GRID_PITCH = 1.0          # world units (fixed — D5.7 owns configurability)
 GESTURE_THRESHOLD_PX = 2.0    # what counts as degenerate (D5.5)
 SELECT_THRESHOLD_PX = 10.0    # nearest-entity picking (D5.2)
-SUGGEST_HV_PX = 6.0           # horizontal / vertical (D5.4)
-SUGGEST_COINCIDE_PX = 8.0     # endpoint coincidence (D5.4)
-SUGGEST_GRID_PX = 6.0         # grid point (D5.4)
+# The snap's bands (the notable-point radius in PIXELS, the H/V band in
+# RADIANS) live in the kernel — sketch_inference.hpp, ADR-0055 — and reach
+# the canvas through the bindings (CAD_0.scene.kSnapPointPx and the
+# SnapBands the inference takes): the display world's constants, never
+# the solver's, and never a second copy here.
 
 ARC_RENDER_SEGMENTS = 96      # polyline sampling for rendering only
 
@@ -297,6 +304,7 @@ class SketchCanvas(QWidget):
         self._selected: Optional[tuple] = None   # (chain, index)
         self._drag = None             # the in-progress handle drag
         self._status_message = ""     # the pinned rejection channel
+        self._inference_message = ""  # the last gesture's inference words (ADR-0055)
         self._inline_editor: Optional[QLineEdit] = None
         self._pan = None              # middle-button pan anchor
 
@@ -330,6 +338,13 @@ class SketchCanvas(QWidget):
         """The pinned rejection channel (D5.5): the message persists
         until the next gesture begins. Asserted by the D6 smoke."""
         return self._status_message
+
+    def inference_message(self) -> str:
+        """The last creation gesture's inference, in words (ADR-0055):
+        every value snap, every authored coincidence, every proposal
+        DECLINED with its reason — visible until the next gesture.
+        Empty after a gesture that inferred nothing."""
+        return self._inference_message
 
     # --- the workbench's solver surface (ADR-0040 D4, G4 m3) --------
 
@@ -540,69 +555,67 @@ class SketchCanvas(QWidget):
                     best = (ci, ei, d)
         return best
 
-    def _all_endpoints(self):
-        """(chain, index, point) for every existing entity endpoint
-        (the coincidence candidate's material)."""
-        out = []
-        for ci, chain in enumerate(self._chains()):
-            for ei, e in enumerate(chain):
-                ends = entity_endpoints(e)
-                if ends is None:
-                    continue
-                out.append((ci, ei, ends[0]))
-                out.append((ci, ei, ends[1]))
-        return out
+    # --- the glyph's candidates (D5.4's glyph, ADR-0055's inference) ----
+    #
+    # The glyph previews WHAT THE INFERENCE WILL SNAP TO: the kernel's
+    # notable points within the kernel's radius (a chain's joint may
+    # carry several endpoints on one spot — the nearest entity's first,
+    # the enumeration's fixed order), and the H/V VALUE the segment
+    # would take within the kernel's angular band. The completing
+    # event runs the inference itself (infer_gesture — the truth);
+    # this is its cheap preview, never a second inference.
 
-    # --- suggestions (D5.4 — offered, never applied) ----------------------
+    def _kernel_notables(self):
+        import CAD_0
+        from .sketch_workbench import native_chains
+        scene = CAD_0.scene
+        chains = native_chains(self._scene, self._node_id)
+        return scene, chains, scene.notable_points(chains)
 
     def _candidates_for_point(self, cursor_world, anchor_world,
-                              kinds=("horizontal", "vertical",
-                                      "coincidence", "grid")):
-        """The candidate set for a completing point, nearest first.
-        The anchor is the gesture's fixed point (None when the
-        completion writes no point — the arc's final click writes an
-        ANGLE, so only the exact endpoint coincidence applies there:
-        a grid/H/V point would write a value the recipe cannot take).
+                              kinds=("snap", "horizontal", "vertical")):
+        """The glyph's candidate set for a completing point, nearest
+        first. The anchor is the gesture's fixed point (None when the
+        completion writes no point direction — the arc's final click:
+        only the point snap applies there).
         Returns [(kind, screen_dist, value, text, structural_chain)].
         """
         out = []
-        # Horizontal / vertical: the anchor's coordinate, verbatim.
+        scene, chains, notables = self._kernel_notables()
+        snap = scene.snap_point(notables, cursor_world[0], cursor_world[1],
+                                self.world(1.0), scene.kSnapPointPx)
+        if "snap" in kinds and snap.snapped:
+            out.append(("snap", snap.distance_px,
+                        (snap.target.x, snap.target.y),
+                        scene.notable_label(chains, snap.target),
+                        snap.target.entity.chain))
         if anchor_world is not None and \
                 "horizontal" in kinds and "vertical" in kinds:
-            dy_px = self.px(abs(cursor_world[1] - anchor_world[1]))
-            if dy_px < SUGGEST_HV_PX:
-                out.append(("horizontal", dy_px,
-                            (cursor_world[0], anchor_world[1]),
-                            "y = {:.6g}".format(anchor_world[1]), None))
-            dx_px = self.px(abs(cursor_world[0] - anchor_world[0]))
-            if dx_px < SUGGEST_HV_PX:
-                out.append(("vertical", dx_px,
-                            (anchor_world[0], cursor_world[1]),
-                            "x = {:.6g}".format(anchor_world[0]), None))
-        # Endpoint coincidence: the existing endpoint's coordinates.
-        if "coincidence" in kinds:
-            for ci, ei, pt in self._all_endpoints():
-                d_px = self.px(math.hypot(cursor_world[0] - pt[0],
-                                          cursor_world[1] - pt[1]))
-                if d_px < SUGGEST_COINCIDE_PX:
-                    out.append(("coincidence", d_px, tuple(pt),
-                                "({}, {:.6g})".format(pt[0], pt[1]), ci))
-        # Grid point: the quantized coordinates (fixed 1-unit pitch).
-        if "grid" in kinds:
-            gx = round(cursor_world[0] / GRID_PITCH) * GRID_PITCH
-            gy = round(cursor_world[1] / GRID_PITCH) * GRID_PITCH
-            d_px = self.px(math.hypot(cursor_world[0] - gx,
-                                      cursor_world[1] - gy))
-            if d_px < SUGGEST_GRID_PX:
-                out.append(("grid", d_px, (gx, gy),
-                            "({}, {})".format(gx, gy), None))
+            bands = scene.SnapBands()
+            band = bands.hv_angle_rad
+            dx = cursor_world[0] - anchor_world[0]
+            dy = cursor_world[1] - anchor_world[1]
+            if not snap.snapped and 0.0 < band < math.pi / 4.0:
+                tan_band = math.tan(band)
+                if dx != 0.0 and dy != 0.0 and \
+                        abs(dy) <= abs(dx) * tan_band:
+                    out.append(("horizontal",
+                                self.px(abs(dy)),
+                                (cursor_world[0], anchor_world[1]),
+                                "y = {:.6g}".format(anchor_world[1]), None))
+                elif dy != 0.0 and dx != 0.0 and \
+                        abs(dx) <= abs(dy) * tan_band:
+                    out.append(("vertical", self.px(abs(dx)),
+                                (anchor_world[0], cursor_world[1]),
+                                "x = {:.6g}".format(anchor_world[0]), None))
         out.sort(key=lambda c: c[1])
         return out
 
     def _active_suggestion(self):
-        """The glyph's candidate (the nearest under threshold), or
-        None. Computed live during the gesture for rendering; the
-        completing release/click re-derives it and honours SHIFT."""
+        """The glyph's candidate (the nearest within the kernel's
+        radius/band), or None. Computed live during the gesture for
+        rendering; the completing release/click runs the inference
+        itself (ADR-0055) — this is the preview of its snap."""
         g = self._gesture
         if g is None:
             return None
@@ -610,7 +623,7 @@ class SketchCanvas(QWidget):
             return self._candidates_for_point(g["cursor"], g["a"])
         if g["kind"] == "arc" and g["phase"] == "sweep":
             return self._candidates_for_point(
-                g["cursor"], None, kinds=("coincidence",))
+                g["cursor"], None, kinds=("snap",))
         return None
 
     # --- the rejection channel (D5.5) ------------------------------------
@@ -619,6 +632,7 @@ class SketchCanvas(QWidget):
         """A visible refusal: the message names the refused value, in
         the pinned channel, persisting until the next gesture."""
         self._status_message = message
+        self._inference_message = ""
         self._gesture = None
         self._drag = None
         self.update()
@@ -654,6 +668,7 @@ class SketchCanvas(QWidget):
         if self._tool in ("segment", "circle", "arc", "rectangle") and \
                 self._gesture is None and self._drag is None:
             self._status_message = ""  # a new gesture clears the channel
+            self._inference_message = ""
             if self._tool == "arc":
                 self._gesture = {"kind": "arc", "phase": "radius",
                                  "center": world, "cursor": world}
@@ -805,23 +820,48 @@ class SketchCanvas(QWidget):
                 self.update()
                 return
 
-    # --- gesture completion (creation, D5.1) ------------------------------
+    # --- gesture completion (creation, D5.1; the inference, ADR-0055) ---
+    #
+    # Every creation gesture runs THE KERNEL'S INFERENCE — the pure
+    # function of sketch_inference.hpp: the typed points become the
+    # entities (snapped to the notable points within the pixel radius,
+    # the segment's free end squared to the axis within the angular
+    # band), the chain they join, the ADMITTED coincidences (pre-admitted
+    # at the gesture: a redundant one never enters the recipe), the
+    # declined proposals with their reasons and the words. The canvas
+    # converts (the pointer -> the typed gesture) and applies (ONE
+    # command); it never contains the inference. SHIFT at the completing
+    # event SUPPRESSES the snaps: the pointer's raw values, no constraint
+    # (D5.4's SHIFT-accept inverted — the snap is the default now).
 
-    def _anchor_chain(self, point):
-        """The chain of the entity whose endpoint the gesture's ANCHOR
-        sits on EXACTLY (within the kernel's joint tolerance). This is
-        not a snap and not a threshold: the pressed values coincide
-        verbatim, and the chain reflects the values (a chain is
-        ordered endpoint-to-endpoint — an entity whose start IS an
-        existing endpoint belongs to that chain). Progressive drawing
-        lands here; the ACCEPTED release coincidence (D5.4's explicit
-        structural effect) is the other, user-facing chaining path."""
-        best = None
-        for ci, _ei, pt in self._all_endpoints():
-            d = math.hypot(point[0] - pt[0], point[1] - pt[1])
-            if d <= 1e-5 and (best is None or d < best[1]):
-                best = (ci, d)
-        return best[0] if best is not None else None
+    def _infer(self, kind: str, a, b, c=None, snaps_enabled=True):
+        """The kernel's inference on the recipe as it stands: the typed
+        gesture -> the entities, the chain, the admitted constraints,
+        the declined proposals, the notes (or a refusal)."""
+        import CAD_0
+        from .sketch_workbench import native_chains
+        scene = CAD_0.scene
+        g = scene.SketchGesture()
+        g.kind = kind
+        g.ax, g.ay = float(a[0]), float(a[1])
+        g.bx, g.by = float(b[0]), float(b[1])
+        if c is not None:
+            g.cx, g.cy = float(c[0]), float(c[1])
+        session = self._ensure_session()
+        return scene.infer_gesture(
+            native_chains(self._scene, self._node_id),
+            session.constraints(), g, self.world(1.0), scene.SnapBands(),
+            snaps_enabled)
+
+    @staticmethod
+    def _inference_words(inf) -> str:
+        """The inference in words: the notes (what moved where, what was
+        authored), then every DECLINED proposal with its reason —
+        nothing inferred is silent (ADR-0055)."""
+        words = list(inf.notes)
+        for proposal in inf.declined:
+            words.append("{}: {}".format(proposal.what, proposal.reason))
+        return "; ".join(words)
 
     def _complete_segment(self, world, modifiers) -> None:
         g = self._gesture
@@ -833,22 +873,12 @@ class SketchCanvas(QWidget):
                          "2 px gesture threshold of the press "
                          "(degenerate segment)")
             return
-        # The suggestion: SHIFT at the release accepts the candidate,
-        # no SHIFT writes the pointer's raw values verbatim (D5.4).
-        b = tuple(world)
-        chain_target = None
-        cands = self._candidates_for_point(world, a)
-        if cands and modifiers & Qt.ShiftModifier:
-            kind, _d, value, _text, structural = cands[0]
-            b = (float(value[0]), float(value[1]))
-            if kind == "coincidence":
-                chain_target = structural
-        if chain_target is None:
-            chain_target = self._anchor_chain(a)
-        entity = self._make_entity("segment", {
-            "x0": a[0], "y0": a[1], "x1": b[0], "y1": b[1],
-            "interior_left": True})
-        self._create_entity(entity, chain_target)
+        snaps = not (modifiers & Qt.ShiftModifier)
+        inf = self._infer("segment", a, world, snaps_enabled=snaps)
+        if inf.refusal:
+            self._reject(inf.refusal)
+            return
+        self._apply_inference(inf, "Sketch entity")
 
     def _complete_circle(self, world) -> None:
         g = self._gesture
@@ -859,12 +889,14 @@ class SketchCanvas(QWidget):
                          "gesture threshold of the centre (r ~ 0)"
                          .format(r))
             return
+        inf = self._infer("circle", c, world)
+        if inf.refusal:
+            self._reject(inf.refusal)
+            return
         # New circles are OUTER by a declared, visible default (D5.1);
         # auto-classification by containment is the forbidden silent
-        # write. No point-coincidence candidates apply to a radius.
-        entity = self._make_entity("circle", {
-            "cx": c[0], "cy": c[1], "r": r, "hole": False})
-        self._create_entity(entity, None)
+        # write.
+        self._apply_inference(inf, "Sketch entity")
 
     def _finish_arc_radius(self, world) -> None:
         g = self._gesture
@@ -879,46 +911,32 @@ class SketchCanvas(QWidget):
         g["phase"] = "sweep"
         g["radius"] = r
         g["a0"] = a0
+        g["rim"] = tuple(world)   # the raw phase-1 point (the inference's start)
         g["cursor"] = tuple(world)
         self.update()
 
     def _complete_arc(self, world, modifiers) -> None:
         g = self._gesture
-        c, r, a0 = g["center"], g["radius"], g["a0"]
-        a1 = math.atan2(world[1] - c[1], world[0] - c[0])
-        sweep = (a1 - a0) % (2.0 * math.pi)
-        chain_target = None
-        # The coincidence candidate may land the endpoint exactly: it
-        # writes r and a1 together (both named, the glyph shows both).
-        cands = self._candidates_for_point(world, None,
-                                            kinds=("coincidence",))
-        if cands and modifiers & Qt.ShiftModifier:
-            kind, _d, value, _text, structural = cands[0]
-            if kind == "coincidence":
-                ex, ey = value
-                r = math.hypot(ex - c[0], ey - c[1])
-                a1 = math.atan2(ey - c[1], ex - c[0])
-                sweep = (a1 - a0) % (2.0 * math.pi)
-                chain_target = structural
-        # Degenerate sweep: a1 at a0 (either way around) refuses.
-        start_pt = polar(c, r, a0)
-        end_pt = polar(c, r, a0 + sweep)
+        c = g["center"]
+        snaps = not (modifiers & Qt.ShiftModifier)
+        inf = self._infer("arc", c, g["rim"], world, snaps_enabled=snaps)
+        if inf.refusal:
+            self._reject(inf.refusal)
+            return
+        # Degenerate sweep (the 2 px gesture threshold, on the values
+        # the inference wrote): a1 at a0 refuses.
+        arc = inf.entities[0]
+        cx, cy = arc.center
+        start_pt = polar((cx, cy), arc.radius, arc.arc_start_angle)
+        end_pt = polar((cx, cy), arc.radius,
+                       arc.arc_start_angle + arc.arc_sweep)
         if math.hypot(end_pt[0] - start_pt[0],
                       end_pt[1] - start_pt[1]) < self.world(GESTURE_THRESHOLD_PX):
             self._reject("arc refused: the sweep is degenerate (a1 within "
                          "the 2 px gesture threshold of a0, or at >= 2*pi "
                          "minus that)")
             return
-        entity = self._make_entity("arc", {
-            "cx": c[0], "cy": c[1], "r": r, "a0": a0, "a1": a0 + sweep,
-            "hole": False})
-        if chain_target is None:
-            # The arc's start endpoint (at a0) may sit exactly on an
-            # existing endpoint (the phase-1 release landed there):
-            # the same verbatim-coincidence chaining as a segment's
-            # anchor.
-            chain_target = self._anchor_chain(polar(c, r, a0))
-        self._create_entity(entity, chain_target)
+        self._apply_inference(inf, "Sketch entity")
 
     def _make_entity(self, kind: str, params: dict):
         return make_entity(kind, params)
@@ -1120,10 +1138,14 @@ class SketchCanvas(QWidget):
                             scene.SketchEntityRef(chain, index)),
             "Constraint " + kind)
 
+    def _snap_radius_px(self) -> float:
+        import CAD_0
+        return float(CAD_0.scene.kSnapPointPx)
+
     def _endpoint_ref_at(self, world, exclude=None):
-        """The nearest endpoint within the coincidence's own threshold
-        (SUGGEST_COINCIDE_PX, D5.4's constant — the same reach the
-        suggestion practices): (chain, index, is_end, point).
+        """The nearest endpoint within the kernel's snap radius
+        (CAD_0.scene.kSnapPointPx — the same reach the gesture's
+        inference practices, ADR-0055): (chain, index, is_end, point).
 
         THE AMBIGUITY AT A SHARED POINT, answered honestly: at a
         chain's joint several endpoints sit at the SAME coordinates
@@ -1136,7 +1158,7 @@ class SketchCanvas(QWidget):
         for ci, ei, is_end, pt in self._all_endpoint_refs():
             d_px = self.px(math.hypot(world[0] - pt[0],
                                       world[1] - pt[1]))
-            if d_px <= SUGGEST_COINCIDE_PX:
+            if d_px <= self._snap_radius_px():
                 candidates.append((d_px, len(candidates),
                                    ci, ei, is_end, pt))
         if not candidates:
@@ -1380,7 +1402,11 @@ class SketchCanvas(QWidget):
         values — the values visible, D5.1's rule), ONE undo entry,
         the bill reading 16 - 13 = 3 right after the gesture. The
         rectangle is NOT a fourth entity kind: it is four segments
-        and four right angles, the composition."""
+        and four right angles, the composition. The two corners run
+        the kernel's inference (ADR-0055): a corner on an existing
+        endpoint adds its coincidence — admitted at the gesture, or
+        declined and named; the macro's thirteen refuse the whole act
+        or land together (the atomicity guard, unchanged)."""
         g = self._gesture
         a = g["a"]
         w = world[0] - a[0]
@@ -1394,152 +1420,65 @@ class SketchCanvas(QWidget):
                          "height {:.6g} is within the 2 px gesture "
                          "threshold (a degenerate side)".format(w, h))
             return
-        # The CCW normalization: the four corners A, B, C, D ordered
-        # so the interior sits on the LEFT of every directed edge
-        # (the outer contour's own convention — the traversal follows
-        # the drag, whichever way it went).
-        b = (a[0] + w, a[1])
-        c = (world[0], world[1])
-        d = (a[0], a[1] + h)
-        if w * h < 0.0:
-            b, d = d, b  # the drag went right-down or left-up: reverse
-        corners = (a, b, c, d)
+        inf = self._infer("rectangle", a, world)
+        if inf.refusal:
+            self._reject(inf.refusal)
+            return
+        self._apply_inference(inf, "Rectangle macro")
 
-        import CAD_0
-        from .sketch_workbench import native_chains
-        scene = CAD_0.scene
-        session = self._ensure_session()
-        # The macro's own chain: a NEW one (the rectangle is its own
-        # closed contour), reusing an empty trailing one if the recipe
-        # happens to carry it (the _create_entity pattern).
-        chains = self._chains()
-        n_chain = len(chains)
-        if chains and not chains[-1]:
-            n_chain = len(chains) - 1
-        segments = [
-            self._make_entity("segment", {
-                "x0": corners[i][0], "y0": corners[i][1],
-                "x1": corners[(i + 1) % 4][0],
-                "y1": corners[(i + 1) % 4][1],
-                "interior_left": True})
-            for i in range(4)]
-        # The lengths at the gesture's values (the visible dimensions):
-        length_w = math.hypot(corners[1][0] - corners[0][0],
-                              corners[1][1] - corners[0][1])
-        length_h = math.hypot(corners[2][0] - corners[1][0],
-                              corners[2][1] - corners[1][1])
-        # The 13, addressed on the macro's own chain (D1's own table:
-        # 4 coincidences + 2 parallels + 1 perpendicular + 2 lengths).
-        er = scene.SketchEntityRef
-        pr = scene.SketchPointRef
-        constraints = [
-            scene.constraint_coincidence(
-                pr(er(n_chain, 0), True), pr(er(n_chain, 1), False)),
-            scene.constraint_coincidence(
-                pr(er(n_chain, 1), True), pr(er(n_chain, 2), False)),
-            scene.constraint_coincidence(
-                pr(er(n_chain, 2), True), pr(er(n_chain, 3), False)),
-            scene.constraint_coincidence(
-                pr(er(n_chain, 3), True), pr(er(n_chain, 0), False)),
-            scene.constraint_parallel(er(n_chain, 0), er(n_chain, 2)),
-            scene.constraint_parallel(er(n_chain, 1), er(n_chain, 3)),
-            scene.constraint_perpendicular(er(n_chain, 0), er(n_chain, 1)),
-            scene.constraint_length(er(n_chain, 0), length_w),
-            scene.constraint_length(er(n_chain, 1), length_h),
-        ]
-
-        # THE PRE-ADMISSION (the atomicity guard): all 13 admit at
-        # the gesture's own geometry — the scratch model carries the
-        # four new segments as the new chain — or the whole act
-        # refuses, NOTHING written (an atom that half-lands is a
-        # corruption, not a macro).
-        scratch_chains = native_chains(self._scene, self._node_id)
-        if n_chain < len(scratch_chains):
-            scratch_chains[n_chain] = scene.SketchChain(segments)
-        else:
-            scratch_chains.append(scene.SketchChain(segments))
-        scratch = scene.SketchSolveModel(scratch_chains)
-        for existing in session.constraints():
-            # the refused stay out — the session's own rebuild policy
-            scratch.add_constraint(existing)
-        for c in constraints:
-            record = scratch.add_constraint(c)
-            if not record.admitted:
-                session.report_refusal(record)
-                self._reject("rectangle refused: " + record.message)
+    def _apply_inference(self, inf, description: str) -> None:
+        """The completed gesture as ONE command on the shared stack
+        (ADR-0055): the kernel's class check on every entity first
+        (D5.5 — no second copy), then the write — the entities at the
+        chain the inference chose, the ADMITTED constraints through the
+        session's own admission (the same verdict, landed for real).
+        The undo removes what landed, the constraints first (their
+        operands still exist), then the entities; the redo re-executes
+        from the restored state — the same chain, the same index, the
+        same positions in the append-only list: id-stable. The
+        inference's words stay on the canvas until the next gesture."""
+        for entity in inf.entities:
+            error = _kernel_entity_error(entity)
+            if error:
+                self._reject("gesture refused: " + error)
                 return
-
-        state = {"base": None, "landed": 0}
+        session = self._ensure_session()
+        entities = list(inf.entities)
+        constraints = list(inf.constraints)
+        chain = int(inf.chain_target)
+        state = {"chain": None, "base": 0, "landed": 0}
 
         def execute():
-            for seg in segments:
-                self._scene.sketch_add_entity(self._node_id, n_chain, seg)
-            state["base"] = len(self._chains()[n_chain]) - 4
+            target = chain
+            if target > len(self._chains()):
+                target = len(self._chains())
+            chains = self._chains()
+            state["base"] = len(chains[target]) if target < len(chains) else 0
+            for entity in entities:
+                self._scene.sketch_add_entity(self._node_id, target, entity)
+            state["chain"] = target
             state["landed"] = 0
             for c in constraints:
                 if session.admit(c).admitted:
                     state["landed"] += 1
             self._after_write()
-            self._select((n_chain, state["base"]))
-
-        def undo():
-            for i in reversed(range(4)):
-                self._scene.sketch_remove_entity(
-                    self._node_id, n_chain, state["base"] + i)
-            for _i in range(state["landed"]):
-                session.remove_at(session.constraint_count() - 1)
-            self._after_write()
-            self._select(None)
-
-        self._gesture = None
-        if self._stack is not None:
-            self._stack.push(execute, undo, "Rectangle macro")
-        else:
-            execute()
-
-
-    def _create_entity(self, entity, chain_target) -> None:
-        """The completed gesture: the kernel's class check first
-        (D5.5 — no second copy), then ONE undoable write. An accepted
-        coincidence appends to the connected entity's chain (the
-        structural effect that closes contours); anything else opens
-        (or reuses) a fresh chain."""
-        error = _kernel_entity_error(entity)
-        if error:
-            self._reject("gesture refused: " + error)
-            return
-        chains = self._chains()
-        if chain_target is None:
-            # No structural target: a new chain, reusing an empty
-            # trailing one if the recipe happens to carry it.
-            chain_target = len(chains)
-            if chains and not chains[-1]:
-                chain_target = len(chains) - 1
-        state = {"chain": None, "index": None}
-
-        def execute():
-            chain = chain_target
-            if state["chain"] is not None:
-                chain = state["chain"]
-                if chain > len(self._chains()):
-                    chain = len(self._chains())
-            self._scene.sketch_add_entity(self._node_id, chain, entity)
-            state["chain"] = chain
-            state["index"] = len(self._chains()[chain]) - 1
-            self._after_write()
-            self._select((chain, state["index"]))
+            self._select((target, state["base"]))
 
         def undo():
             if state["chain"] is None:
                 return
-            self._scene.sketch_remove_entity(
-                self._node_id, state["chain"], state["index"])
+            for _i in range(state["landed"]):
+                session.remove_at(session.constraint_count() - 1)
+            for i in reversed(range(len(entities))):
+                self._scene.sketch_remove_entity(
+                    self._node_id, state["chain"], state["base"] + i)
             self._select(None)
             self._after_write()
 
         self._gesture = None
+        self._inference_message = self._inference_words(inf)
         if self._stack is not None:
-            self._stack.push(execute, undo, "Sketch entity")
+            self._stack.push(execute, undo, description)
         else:
             execute()
 
@@ -1973,7 +1912,7 @@ class SketchCanvas(QWidget):
         p.setPen(pen)
         p.drawEllipse(QPointF(s[0], s[1]), 5.0, 5.0)
         p.drawText(QPoint(int(s[0]) + 8, int(s[1]) - 8),
-                   "SHIFT: " + text)
+                   "\u2192 " + text)
 
     def _draw_armed(self, p) -> None:
         """The armed constraint pick's affordances: the candidate
@@ -2028,18 +1967,25 @@ class SketchCanvas(QWidget):
         the register's own vocabulary, above the rejection), and LA
         BOLLETTA bottom-right — the honest DoF counter, the bill's
         own text, the under-constraint REPORTED, never hidden."""
+        # The lines stack from the bottom up: the rejection channel,
+        # the last gesture's inference (ADR-0055 — the snaps, the
+        # authored coincidences, the declined proposals, visible), the
+        # classes in words.
+        bottom = 8
+        lines = []
+        if self._status_message:
+            lines.append((self._status_message, COLOR_REJECTION))
+        if self._inference_message:
+            lines.append((self._inference_message, COLOR_GLYPH))
         words = self.feedback_text()
         if words:
-            p.setPen(QColor("#BDBDBD"))
-            bottom = 30 if self._status_message else 8
+            lines.append((words, QColor("#BDBDBD")))
+        for text, color in lines:
+            p.setPen(color)
             p.drawText(self.rect().adjusted(8, 0, -8, -bottom),
                        Qt.AlignBottom | Qt.AlignLeft | Qt.TextWordWrap,
-                       words)
-        if self._status_message:
-            p.setPen(COLOR_REJECTION)
-            p.drawText(self.rect().adjusted(8, 0, -8, -8),
-                       Qt.AlignBottom | Qt.AlignLeft | Qt.TextWordWrap,
-                       self._status_message)
+                       text)
+            bottom += 22
         bill = self.bill_text()
         if bill:
             p.setPen(QColor("#BDBDBD"))

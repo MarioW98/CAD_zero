@@ -282,8 +282,12 @@ def test_circle_gesture_after_selector_wiring(sketch_app):
     chains = win._scene.sketch_chains(sid)
     circ2 = chains[1][0]
     assert circ2["kind"] == "circle"
-    assert circ2["center"][0] == pytest.approx(expected_center[0], abs=1e-6)
-    assert circ2["center"][1] == pytest.approx(expected_center[1], abs=1e-6)
+    # The widget centre lands within a pixel of the FIRST circle's
+    # centre: the centre snaps onto it (a VALUE, ADR-0055) — the
+    # pointer was under a pixel off.
+    assert abs(expected_center[0]) < 1.0 / 60.0
+    assert circ2["center"] == (0.0, 0.0)
+    assert "centre → s0 centre" in canvas.inference_message()
     assert circ2["radius"] == pytest.approx(2.0, abs=1e-6)
     assert win._command_stack.undo_count() == undo_before + 2
 
