@@ -332,6 +332,48 @@ def test_the_selection_resolves_the_reference(workbench_app):
     dlg.reject()
 
 
+@pytest.mark.skipif(not _pyside6_available(), reason="PySide6 not installed")
+def test_the_sketch_prism_lists_its_twelve_edges(workbench_app):
+    """H2-U6 m7 (ADR-0054): the morso's own opening — a rectangle
+    sketch extruded, and the Fillet dialog read "0 edge(s) named" on
+    it (the contour's curves and verticals stood outside the
+    vocabulary). The twelve are in it now: twelve rows, the kernel's
+    own strings, the unnamed label empty, and every row's verdict is
+    the kernel's own word (IN CLASS or the family that refuses)."""
+    from CAD_0 import brep as brep_mod
+    from CAD_0 import scene as scene_mod
+
+    win = workbench_app
+    pts = [((-1.0, -1.0), (1.0, -1.0)), ((1.0, -1.0), (1.0, 1.0)),
+           ((1.0, 1.0), (-1.0, 1.0)), ((-1.0, 1.0), (-1.0, -1.0))]
+    chains = [scene_mod.SketchChain(
+        [scene_mod.sketch_segment(p, q, True) for p, q in pts])]
+    sk = win._scene.add_sketch_node("Rect_Sketch", chains, [])
+    ex = win._scene.add_extrude_node("Rect_Extrude", sketch=sk,
+                                     distance=1.0, direction=1)
+    for nid in (sk, ex):
+        win._scene.set_visible(nid, False)
+    win._rebuild_ui_from_scene()
+    assert _select_row(win, ex)
+    dlg = _open_fillet_dialog(win, selected=ex)
+    names = _dialog_edge_names(dlg)
+    assert len(names) == 12 and len(set(names)) == 12
+    prefix = "ext#{}:".format(ex)
+    assert names == [prefix + "rimlo({})".format(i) for i in range(4)] + \
+        [prefix + "rimhi({})".format(i) for i in range(4)] + \
+        [prefix + "joint({})".format(i) for i in range(4)]
+    # The operand's own label counts them; nothing left unnamed.
+    label = dlg._combo.itemText(dlg._combo.currentIndex())
+    assert label.endswith("12 edge(s) named")
+    assert dlg._unnamed.text() == ""
+    # Every row carries a verdict (the admission answered, whatever
+    # it said) — never a bare row.
+    from CAD_0.ui.fillet_dialog import _ROLE_VERDICT
+    for i in range(dlg._edges.count()):
+        assert dlg._edges.item(i).data(_ROLE_VERDICT) is not None
+    dlg.reject()
+
+
 # ===========================================================================
 # 2. THE APPLICATION — the golden's body from the dialog, the numbers
 #    read from the kernel (additivity: every golden unmoved)

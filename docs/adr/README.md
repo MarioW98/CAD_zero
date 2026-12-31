@@ -105,6 +105,12 @@ are read from the files themselves.
 | [ADR-0052](0052-the-step-writer-reader.md) | The STEP AP203 writer and reader: the kernel's own door (S12) | Proposed 2026-12-29 (AI-draft, drafted in S12, the human review pending) |
 | [ADR-0053](0053-the-short-ceremony.md) | The short ceremony: brief commits, short ADRs, a current CHANGELOG (S13) | Proposed 2026-12-29 (AI-draft, the human review pending) |
 
+### The extrusion's edges (0054)
+
+| ADR | Title | Status |
+|-----|-------|--------|
+| [ADR-0054](0054-the-extrusion-rim-and-joint-edges.md) | The extrusion's rim and joint edges: rimlo(i), rimhi(i), joint(i) | Proposed 2026-01-01 (AI-draft, the human review pending) |
+
 ## Reading order
 
 For whoever arrives new, the shortest path through the decisions:
@@ -131,7 +137,7 @@ Which decisions carry which phase of the roadmap.
 | F — modeling: boolean feature slice, sketcher, constraint solver | [0027](0027-phase-f-boolean-feature-slice.md), [0028](0028-sdf-bounds-smooth-blend-dilation.md), [0029](0029-twist-warp-contract.md), [0030](0030-sketcher-mvp.md), [0040](0040-the-sketch.md) |
 | G1 — topology and exact primitives | [0031](0031-exact-brep-kernel.md), [0032](0032-g1-topology-and-exact-primitives.md) |
 | G2 — exact booleans, fillet and chamfer with their extensions | [0033](0033-g2-exact-booleans-and-first-fillet.md), [0038](0038-the-extended-booleans-act-two.md), [0039](0039-the-fillet.md), [0043](0043-the-general-fillet-stage-1.md), [0045](0045-the-chamfer-stage-1.md) |
-| H1 / H2 — the arithmetic boundary and the numerical taxonomy | [0034](0034-h1-arithmetic-boundary.md), [0035](0035-h2-numerical-taxonomy.md), [0036](0036-persistent-naming-and-shape-history.md), [0037](0037-the-coplanar-class.md) |
+| H1 / H2 — the arithmetic boundary and the numerical taxonomy | [0034](0034-h1-arithmetic-boundary.md), [0035](0035-h2-numerical-taxonomy.md), [0036](0036-persistent-naming-and-shape-history.md), [0037](0037-the-coplanar-class.md), [0054](0054-the-extrusion-rim-and-joint-edges.md) |
 | K — the census: families correctly supported | [0041](0041-the-family-protocol.md), [0042](0042-the-ellipsoid.md), [0046](0046-the-cone.md), [0047](0047-the-sphere-citizen.md), [0048](0048-the-exact-voices.md) |
 | T — the topology ownership | [0044](0044-the-topology-ownership.md) |
 | S09–S13 — the imposed frame | [0049](0049-the-spline-vocabulary.md), [0050](0050-intersections-approximated.md), [0051](0051-the-offline-oracle.md), [0052](0052-the-step-writer-reader.md), [0053](0053-the-short-ceremony.md) |

@@ -570,6 +570,18 @@ DescentTable extrude_descent(
         ref = ref.push(naming::kExtSeamRole);
         return naming::render_name(feature, ref, seam_view);
     };
+    // A contour chain's indexed edge — rimlo(i), rimhi(i), joint(i):
+    // the step's group on multi-chain bodies, the role's row, the
+    // entity's index (ADR-0054 — the stamps extrude.hpp wrote, the
+    // same view).
+    const auto contour_edge_name = [&](const WalkStep& st,
+                                       std::uint32_t role,
+                                       std::size_t i) {
+        geometry::SubshapeRef ref{};
+        if (multi) ref = ref.push(st.group);
+        ref = ref.push(role).push(static_cast<std::uint32_t>(i));
+        return naming::render_name(feature, ref, seam_view);
+    };
 
     // The rows — the body's own deterministic order: vertices, then
     // edges, then faces (the factory derivation's own walk). One
@@ -623,19 +635,22 @@ DescentTable extrude_descent(
 
     // Edges: the contour's bottom/top curves (entity i's own, at
     // e_base+i and e_base+n+i) and the verticals at the joints
-    // (e_base+2n+i, J_i = entity i's end) born of entity i; the
-    // circles' rims and seam born of the chain's one entity. The
-    // SEAM is the named one (kExtEdgeRoles' single row); the curves
-    // and rims are outside v1's vocabulary — honestly empty. The
-    // rows ride the body's own address order within the kind (the
-    // factory derivation's own walk): bottoms, then tops, then the
+    // (e_base+2n+i, J_i = entity i's end) born of entity i — NAMED
+    // since ADR-0054: rimlo(i), rimhi(i), joint(i) (the same names
+    // the materialization stamped, the drift guard below compares
+    // them); the circles' rims and seam born of the chain's one
+    // entity — the seam named (kExtEdgeRoles' bare row), the rims
+    // outside v1's vocabulary, honestly empty. The rows ride the
+    // body's own address order within the kind (the factory
+    // derivation's own walk): bottoms, then tops, then the
     // verticals.
     for (const WalkStep& st : steps) {
         if (!st.circle) {
             for (std::size_t i = 0; i < st.n; ++i) {
                 table.rows.push_back(
                     {Descent::Born, EntityKind::Edge,
-                     static_cast<std::uint64_t>(st.e_base + i), {}, "",
+                     static_cast<std::uint64_t>(st.e_base + i), {},
+                     contour_edge_name(st, naming::kExtRimLoRole, i),
                      {entity_root(st.chain,
                              static_cast<std::uint32_t>(i))}, ""});
             }
@@ -643,7 +658,7 @@ DescentTable extrude_descent(
                 table.rows.push_back(
                     {Descent::Born, EntityKind::Edge,
                      static_cast<std::uint64_t>(st.e_base + st.n + i), {},
-                     "",
+                     contour_edge_name(st, naming::kExtRimHiRole, i),
                      {entity_root(st.chain,
                              static_cast<std::uint32_t>(i))}, ""});
             }
@@ -651,7 +666,8 @@ DescentTable extrude_descent(
                 table.rows.push_back(
                     {Descent::Born, EntityKind::Edge,
                      static_cast<std::uint64_t>(st.e_base + 2 * st.n + i),
-                     {}, "",
+                     {},
+                     contour_edge_name(st, naming::kExtJointRole, i),
                      {entity_root(st.chain,
                              static_cast<std::uint32_t>(i))}, ""});
             }

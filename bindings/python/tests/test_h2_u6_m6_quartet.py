@@ -237,14 +237,15 @@ def test_d54_click_test_the_pentagon_red_on_address_green_on_name():
 
     # ---- RED ON ADDRESS: the OLD id shows L'ENTITÀ SBAGLIATA ----
     # The entity that today answers to the id 14 is the pentagon's
-    # LAST VERTICAL edge (the closing joint): unnamed (honestly empty
-    # — the prism's verticals are outside v1's extrude vocabulary),
-    # the WRONG endpoints — a fillet that referenced by address would
-    # now silently fillet the wrong edge. THE PAIR, in one place.
+    # LAST VERTICAL edge (the closing joint): the extrude's OWN
+    # joint(4) since ADR-0054 (before it, honestly empty) — never
+    # the rim's name — the WRONG endpoints: a fillet that referenced
+    # by address would now silently fillet the wrong edge. THE PAIR,
+    # in one place.
     wrong = brep_mod.edge_query(new_live, 14)
-    assert wrong["name"] == ""            # not the rim — not nameable
+    assert wrong["name"] == "ext#%d:joint(4)" % ex1  # not the rim
     assert wrong["v0"] == 8 and wrong["v1"] == 9
-    assert wrong["shape_id"]["path"] == []  # no identity at all
+    assert wrong["shape_id"]["path"] == [1, 4]  # [joint's row, 4]
     assert brep_mod.edge_query(new_live, 17)["name"] == rim_name
     # The mis-reference, captured: the old address's entity is NOT the
     # referenced rim (a different kind of edge entirely — a kept

@@ -12,16 +12,18 @@
 //      and the multi-chain prism (the ring: c0:lat(0..3), the hole's
 //      c1:lat(0) and c1:seam, the caps) — the rendering forms under
 //      the OFFICIAL kExtNaming (bare, indexed, word, grouped), every
-//      grammar gesture the extrude makes.
+//      grammar gesture the extrude makes. (The contour's edges —
+//      rimlo/rimhi/joint, named since ADR-0054 — have their own TU,
+//      test_h2_u6_m7_extrude_edge_names.cpp.)
 //   2. THE PURITY — two extrusions of the same recipe render the
 //      identical digest, bit for bit; N=10 rebuilds agree; the
 //      feature part flows (a different creator is a different body,
 //      same roles).
 //   3. THE UNIQUENESS + TOTALITY — no two entities of a body share
-//      a name; every FACE is named, the seam edge with them; the
-//      walk's OTHER edges (the bottom/top curves, the verticals, the
-//      rims) and the vertices read honestly EMPTY — D1's v1 extrude
-//      vocabulary's own boundary, pinned as such.
+//      a name; every FACE is named, the seam edge and the contour's
+//      edges with them; the CIRCLE chains' rims and the vertices
+//      read honestly EMPTY — the vocabulary's own boundary, pinned
+//      as such.
 //   4. THE ROUND-TRIP ABI — every parametric form: the stored
 //      structure renders the stored name, character for character,
 //      both directions through the structure (the render is pure);
@@ -193,9 +195,18 @@ TEST_CASE("H2-U6-M3 exact names: the multi-chain prism — the c0:lat(i), "
     // any body — the single-chain convention holds BOTH ways.
     CHECK(b::query_face(*body, 5).name == "ext#5:cap(lo)");
     CHECK(b::query_face(*body, 6).name == "ext#5:cap(hi)");
-    // The walk's other edges (the contour's 12 + the hole's rims):
-    // honestly empty.
-    for (b::EdgeId i = 0; i < 14; ++i)
+    // The outer contour's twelve edges carry the group too (named
+    // since ADR-0054 — the m7 TU pins the table); the hole's closed
+    // rims (12, 13) honestly empty.
+    for (int i = 0; i < 4; ++i) {
+        CHECK(b::query_edge(*body, static_cast<b::EdgeId>(i)).name ==
+              "ext#5:c0:rimlo(" + std::to_string(i) + ")");
+        CHECK(b::query_edge(*body, static_cast<b::EdgeId>(4 + i)).name ==
+              "ext#5:c0:rimhi(" + std::to_string(i) + ")");
+        CHECK(b::query_edge(*body, static_cast<b::EdgeId>(8 + i)).name ==
+              "ext#5:c0:joint(" + std::to_string(i) + ")");
+    }
+    for (const b::EdgeId i : {b::EdgeId{12}, b::EdgeId{13}})
         CHECK(b::query_edge(*body, i).name.empty());
 }
 
@@ -329,23 +340,28 @@ TEST_CASE("H2-U6-M3 purity: N=10 rebuilds, one digest, the golden "
           "5|ext#5:cap(lo)\n"
           "6|ext#5:cap(hi)\n");
     CHECK(fnv1a64(ring_faces) == 0x897bdf019ea333a3ull);
+    // The ring's edge digest moved ONCE, declared (ADR-0054): the
+    // outer contour's twelve edges are named since H2-u6 m7 —
+    // rimlo(i)/rimhi(i)/joint(i) under the outer's group c0:. The
+    // hole's closed rims (12, 13) stay empty; c1:seam unchanged.
+    // Every other value of this TU stands verbatim.
     CHECK(ring_edges ==
-          "0|\n"
-          "1|\n"
-          "2|\n"
-          "3|\n"
-          "4|\n"
-          "5|\n"
-          "6|\n"
-          "7|\n"
-          "8|\n"
-          "9|\n"
-          "10|\n"
-          "11|\n"
+          "0|ext#5:c0:rimlo(0)\n"
+          "1|ext#5:c0:rimlo(1)\n"
+          "2|ext#5:c0:rimlo(2)\n"
+          "3|ext#5:c0:rimlo(3)\n"
+          "4|ext#5:c0:rimhi(0)\n"
+          "5|ext#5:c0:rimhi(1)\n"
+          "6|ext#5:c0:rimhi(2)\n"
+          "7|ext#5:c0:rimhi(3)\n"
+          "8|ext#5:c0:joint(0)\n"
+          "9|ext#5:c0:joint(1)\n"
+          "10|ext#5:c0:joint(2)\n"
+          "11|ext#5:c0:joint(3)\n"
           "12|\n"
           "13|\n"
           "14|ext#5:c1:seam\n");
-    CHECK(fnv1a64(ring_edges) == 0xc07812021d9f6c0cull);
+    CHECK(fnv1a64(ring_edges) == 0x5ff889d4b9b133a4ull);
 }
 
 TEST_CASE("H2-U6-M3 the feature part flows: a different creator is a "
@@ -398,19 +414,21 @@ TEST_CASE("H2-U6-M3 uniqueness: no two entities of a body share a "
             const std::string name = b::query_edge(*tube, i).name;
             if (!name.empty()) CHECK(names.insert(name).second);
         }
-        CHECK(names.size() == 7 + 1);
+        // 7 faces + the outer contour's twelve edges (named since
+        // ADR-0054, H2-u6 m7) + the hole's seam.
+        CHECK(names.size() == 7 + 12 + 1);
     }
 
-    // THE HONEST BOUNDARY, pinned as the design it is: the walk's
-    // OTHER edges — the contour's bottom/top curves and verticals,
-    // the solid circle's rim halves, the hole's closed rims — are
-    // OUTSIDE D1's v1 extrude vocabulary (the same queue discipline
-    // as the vertex names, ADR-0036 D4). They read EMPTY, never a
-    // guess; the extension is a table row away when a consumer
-    // arrives.
+    // THE HONEST BOUNDARY, pinned as the design it is: the CIRCLE
+    // chains' edges — the solid circle's rim halves, the hole's
+    // closed rims — are OUTSIDE the extrude vocabulary (the same
+    // queue discipline as the vertex names, ADR-0036 D4). They read
+    // EMPTY, never a guess; the extension is a table row away when a
+    // consumer arrives. (The contour's curves and verticals are
+    // named since ADR-0054 — rimlo/rimhi/joint; the m7 TU pins them.)
     for (b::EdgeId i = 0; i < 4; ++i)
         CHECK(b::query_edge(*tool, i).name.empty());
-    for (b::EdgeId i = 0; i < 14; ++i)
+    for (const b::EdgeId i : {b::EdgeId{12}, b::EdgeId{13}})
         CHECK(b::query_edge(*tube, i).name.empty());
 }
 

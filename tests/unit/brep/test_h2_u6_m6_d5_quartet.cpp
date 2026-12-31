@@ -953,11 +953,12 @@ TEST_CASE("H2-U6-M6 D5.4: the naive counterproof — the address moved "
     // EDGE OF THE PENTAGON — the vertical at the closing joint (the
     // prism's own edge 14: the vertical at J_4, the joint where the
     // chain closes), asserted structurally (the endpoints), by name
-    // (honestly EMPTY: the prism's verticals are outside D1's v1
-    // extrude vocabulary) and geometrically (the position).
+    // (the extrude's OWN joint(4) since ADR-0054 — a named entity
+    // that is NOT the rim; before that morso it read empty) and
+    // geometrically (the position).
     const b::EdgeInfo naive = b::query_edge(*pent.result, 14);
-    CHECK(naive.name.empty());
-    CHECK(naive.id.subshape.depth == 0);
+    CHECK(naive.name == "ext#2:joint(4)");
+    CHECK(naive.id.subshape.depth == 2);
     CHECK(naive.v0 == 8);
     CHECK(naive.v1 == 9);
     const auto& pv0 = pent.result->vertices[8];
@@ -968,10 +969,10 @@ TEST_CASE("H2-U6-M6 D5.4: the naive counterproof — the address moved "
     CHECK(pv1.position().z == doctest::Approx(1.0));
     // The mis-reference, CAPTURED: the reference by address (the id
     // the pick answered at pick time) now points at a DIFFERENT and
-    // WRONG entity — not the rim (a vertical, unnamed, unnameable in
-    // v1) — and the naive test block FAILS exactly there, where the
-    // name holds: THIS is the discrimination, the proof that the
-    // naming is new, not repainted.
+    // WRONG entity — not the rim (a vertical: the extrude's joint(4),
+    // never the rim's name) — and the naive test block FAILS exactly
+    // there, where the name holds: THIS is the discrimination, the
+    // proof that the naming is new, not repainted.
     CHECK(!(naive.id.feature == reference.feature &&
             naive.id.subshape == reference.subshape));
     CHECK(naive.v0 != picked.v0);
@@ -982,7 +983,7 @@ TEST_CASE("H2-U6-M6 D5.4: the naive counterproof — the address moved "
     // subtract; the entity at 14 is a LINE, kept verbatim from the
     // target's own construction.
     CHECK(b::query_edge(*sq.result, 14).id.subshape.depth == 4);
-    CHECK(naive.id.subshape.depth == 0);
+    CHECK(naive.id.subshape.depth == 2);  // [joint's row, 4]: the extrude's
 
     // ---- CLAIM 2: VERDE DEL NOME, demonstrated ----
     // The reference BY NAME re-derives class 1: the appended moves
@@ -1033,7 +1034,8 @@ TEST_CASE("H2-U6-M6 D5.4: the naive counterproof — the address moved "
     // address answers the pentagon's closing vertical — the visible
     // pair IS the proof of the unit (the counterproof's own gesture).
     CHECK(b::query_edge(*pent.result, 17).name == picked.name);
-    CHECK(b::query_edge(*pent.result, 14).name.empty());
+    CHECK(b::query_edge(*pent.result, 14).name == "ext#2:joint(4)");
+    CHECK(b::query_edge(*pent.result, 14).name != picked.name);
 
     // The report as text.
     const std::string text = b::resolution_text(r);

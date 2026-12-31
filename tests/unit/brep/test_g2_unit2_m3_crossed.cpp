@@ -726,29 +726,33 @@ TEST_CASE("G2-U2 m3 the tavola piena: the crossed case's 64 rows, "
         // edges: the notch-chain entities' curves re-authored (the
         // entities 0 and 3: B's edges 0, 4, 3, 7), the outside
         // entities' curves (1, 5, 2, 6) and the J_0..J_2 verticals
-        // (8, 9, 10) cut away
+        // (8, 9, 10) cut away. The dead edges carry their BIRTH
+        // names (the extrude's own rimlo/rimhi/joint since ADR-0054;
+        // before it they read empty) — the only field this table
+        // gained: relations, addresses, causes and operands as
+        // pinned.
         {b::Descent::Vanished, b::EntityKind::Edge, 0,
-         true, 1, b::EntityKind::Edge, 0, "", kReAuthoredCause},
+         true, 1, b::EntityKind::Edge, 0, "ext#3:rimlo(0)", kReAuthoredCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 1,
-         true, 1, b::EntityKind::Edge, 1, "", kCutAwayCause},
+         true, 1, b::EntityKind::Edge, 1, "ext#3:rimlo(1)", kCutAwayCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 2,
-         true, 1, b::EntityKind::Edge, 2, "", kCutAwayCause},
+         true, 1, b::EntityKind::Edge, 2, "ext#3:rimlo(2)", kCutAwayCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 3,
-         true, 1, b::EntityKind::Edge, 3, "", kReAuthoredCause},
+         true, 1, b::EntityKind::Edge, 3, "ext#3:rimlo(3)", kReAuthoredCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 4,
-         true, 1, b::EntityKind::Edge, 4, "", kReAuthoredCause},
+         true, 1, b::EntityKind::Edge, 4, "ext#3:rimhi(0)", kReAuthoredCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 5,
-         true, 1, b::EntityKind::Edge, 5, "", kCutAwayCause},
+         true, 1, b::EntityKind::Edge, 5, "ext#3:rimhi(1)", kCutAwayCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 6,
-         true, 1, b::EntityKind::Edge, 6, "", kCutAwayCause},
+         true, 1, b::EntityKind::Edge, 6, "ext#3:rimhi(2)", kCutAwayCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 7,
-         true, 1, b::EntityKind::Edge, 7, "", kReAuthoredCause},
+         true, 1, b::EntityKind::Edge, 7, "ext#3:rimhi(3)", kReAuthoredCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 8,
-         true, 1, b::EntityKind::Edge, 8, "", kCutAwayCause},
+         true, 1, b::EntityKind::Edge, 8, "ext#3:joint(0)", kCutAwayCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 9,
-         true, 1, b::EntityKind::Edge, 9, "", kCutAwayCause},
+         true, 1, b::EntityKind::Edge, 9, "ext#3:joint(1)", kCutAwayCause},
         {b::Descent::Vanished, b::EntityKind::Edge, 10,
-         true, 1, b::EntityKind::Edge, 10, "", kCutAwayCause},
+         true, 1, b::EntityKind::Edge, 10, "ext#3:joint(2)", kCutAwayCause},
         // faces: the outside walls and the caps cut away
         {b::Descent::Vanished, b::EntityKind::Face, 1,
          true, 1, b::EntityKind::Face, 1, "ext#3:lat(1)",

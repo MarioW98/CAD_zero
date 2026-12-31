@@ -95,7 +95,10 @@ def test_the_multi_chain_prism_answers_the_grouped_roles():
     for i, name in enumerate(expected):
         assert brep_mod.face_query(tube, i)["name"] == name
     assert brep_mod.edge_query(tube, 14)["name"] == "ext#5:c1:seam"
-    for i in range(14):
+    # The outer contour's twelve edges are named since ADR-0054 (the
+    # m7 TU pins the table); here: the hole's closed rims stay
+    # honestly unnamed.
+    for i in (12, 13):
         assert brep_mod.edge_query(tube, i)["name"] == ""
 
 

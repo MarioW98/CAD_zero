@@ -1663,8 +1663,9 @@ inline std::unique_ptr<BRepBody> crossed_corner_assemble(
         // feature id; the path [kExtLatRole, i] declares the
         // extrude's vocabulary — the joint's name is the absorbed
         // entity's OWN, derived at the assembly site (the tool's
-        // body does not stamp its verticals: v1's honest boundary;
-        // the subtract authors the first instance).
+        // body stamps its verticals joint(i) since ADR-0054 — the
+        // same numbering this site re-authors; before it, the
+        // subtract authored the only instance).
         if (wall_p != nullptr &&
             wall_p->shape_id().subshape.depth == 2 &&
             wall_p->shape_id().subshape.path[0] ==

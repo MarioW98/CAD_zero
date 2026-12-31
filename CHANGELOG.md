@@ -116,6 +116,25 @@ with every step). The format is untouched throughout — NO-BUMP.
   `--user --break-system-packages`, the CI's GL trio in the apt step, the
   compiler pinned like the presets (g++-14 / clang++-19). Debian 13 verified.
 
+### H2-u6 m7 — 2026-01-01 — The extrusion's rim and joint edges (ADR-0054)
+
+- `naming.hpp`, `extrude.hpp`, `descent.cpp`: a contour chain's edges are
+  named as the prism builds — `rimlo(i)` and `rimhi(i)` (entity i's curve at
+  the lower and the greater lid), `joint(i)` (the vertical at entity i's end
+  joint), the rows appended after `seam` (0) and `joint` (1), no index moved.
+  A rectangle sketch extruded lists 12 edges in the Fillet dialog (was
+  "0 edge(s) named"); the admission answers IN CLASS on all twelve at
+  r = 0.1 / 0.05 / 0.3.
+- Tests first: the new TU `test_h2_u6_m7_extrude_edge_names.cpp` (8 cases)
+  failed 7/8 on the base, its Python twin 3/3. Measured on g++-14 14.2.0
+  and clang 19.1.7: doctest 1151/1151 (1,612,903 assertions), pytest 325
+  passed / 2 skipped, ctest 2/2 per column.
+- Pins that moved, declared: the m3 `ring_edges` digest `0xc07812021d9f6c0c`
+  → `0x5ff889d4b9b133a4`; the crossed tavola's eleven vanished tool-edge
+  rows and the D5.4 counterproofs (C++ and Python) read the birth names
+  where they read empty. `circle_edges`, every face digest and
+  `tests/golden/` are untouched.
+
 ## [v0.1.0-alpha] — 2026-10-15
 
 First tagged release of CAD_0 — a dual-representation CAD kernel (native SDF + B-Rep) in C++20 and Python, with no third-party CAD kernel dependency.

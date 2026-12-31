@@ -453,25 +453,33 @@ inline constexpr RoleEntry kExtFaceRoles[3] = {
 // the rest ('c1:seam' multi-chain). THE JOINT(i) ROW (G2-u2 m3,
 // ADR-0038 D2/D3 — the bill this unit pays, ADR-0036's morse
 // registers' "the joints' verticals have no vocabulary row yet"
-// redeemed by declaration): the vertical at the chain's joint i,
+// redeemed by declaration): the vertical at the chain's joint i —
+// entity i's END joint, between lat(i) and lat((i+1) % n) —
 // chain-owned (the multi-chain group prefix exactly as lat), the
-// genealogy the authored root's (the sketch's vertex i — the root
-// reference's own form). The FIRST INSTANCE is the subtract's
-// crossed corner: the absorbed 'ext#3:joint(3)' (the tool's joint
-// vertical re-timed to the target's span) — the extrude's OWN
-// stamping extension (joint(i) on every prism's verticals) is
-// REGISTERED, not landed: it would move the morse-3 name-digest
-// goldens, and the additivity clause forbids a golden that moves;
-// the landing is a table row away when its consumer arrives. The
-// walk's OTHER edges — the contour's bottom/top curves, the solid
-// circle's rim
-// halves, the holes' closed rims — are OUTSIDE D1's v1 extrude
-// vocabulary: they read honestly EMPTY, never a guess (the same
-// queue discipline as the vertex names, D4; the extension is a
-// table row away when a consumer arrives).
-inline constexpr RoleEntry kExtEdgeRoles[2] = {
+// genealogy the authored root's (the sketch's entity i — the root
+// reference's own form). Its first instance was the subtract's
+// crossed corner (the absorbed 'ext#3:joint(3)'); since ADR-0054
+// (H2-u6 m7) the extrude stamps it on every contour prism's
+// verticals, the same numbering the subtract reads.
+// THE RIM ROWS (ADR-0054, H2-u6 m7): rimlo(i) — entity i's contour
+// curve at the LOWER lid, between cap(lo) and lat(i); rimhi(i) —
+// the same curve at the GREATER lid, between cap(hi) and lat(i).
+// lo/hi follow cap(lo)/cap(hi) (the smaller and the greater z),
+// whatever the extrusion's direction; chain-owned like the rest.
+// The tokens carry no underscore — the grammar's token is
+// [a-z][a-z0-9]* (the proposed rim_lo/rim_hi were refused by it;
+// the two words are joined instead, declared in the ADR). The rows
+// are APPENDED after seam and joint: their indices never move.
+// The circle chains' edges — the solid circle's rim halves, the
+// holes' closed rims — stay OUTSIDE the vocabulary: they read
+// honestly EMPTY, never a guess (the same queue discipline as the
+// vertex names, D4; the extension is a table row away when a
+// consumer arrives).
+inline constexpr RoleEntry kExtEdgeRoles[4] = {
     {"seam",  RoleForm::Bare,     nullptr, nullptr, {}, RoleOwner::Chain},
     {"joint", RoleForm::ArgIndex, nullptr, nullptr, {}, RoleOwner::Chain},
+    {"rimlo", RoleForm::ArgIndex, nullptr, nullptr, {}, RoleOwner::Chain},
+    {"rimhi", RoleForm::ArgIndex, nullptr, nullptr, {}, RoleOwner::Chain},
 };
 
 // The extrude's naming declaration — the sketch operand's roots are
@@ -491,7 +499,12 @@ inline constexpr std::uint32_t kExtCapHiRole = 2;  // faces: cap(hi)
 inline constexpr std::uint32_t kExtSeamRole = 0;    // edges: seam
 inline constexpr std::uint32_t kExtJointRole = 1;  // edges: joint(i) —
 // the vertical at the chain's joint i (G2-u2 m3: the morse
-// registers' vocabulary row, landed with the crossed corner)
+// registers' vocabulary row, landed with the crossed corner; stamped
+// by the extrude itself since ADR-0054)
+inline constexpr std::uint32_t kExtRimLoRole = 2;  // edges: rimlo(i) —
+// entity i's contour curve at the lower lid (ADR-0054)
+inline constexpr std::uint32_t kExtRimHiRole = 3;  // edges: rimhi(i) —
+// entity i's contour curve at the greater lid (ADR-0054)
 
 // ---------------------------------------------------------------------------
 // THE NORMATIVE SUBTRACT ROLE TABLES — ADR-0036 D1 (morso 4, the

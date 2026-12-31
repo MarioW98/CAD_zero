@@ -94,19 +94,23 @@
 //   loop is the first loop, the holes follow in sketch order.
 //
 // THE NAMING (ADR-0036 D1, H2-u6 morso 3 — the walk roles made
-// NORMATIVE): the tables above are the role tables' own walk, and
-// the vocabulary is naming.hpp's kExtFaceRoles/kExtEdgeRoles —
-// lat(i) for chain entity i's lateral, cap(lo)/cap(hi) for the
-// region's two lids, the seam for the seam-wired vertical
-// (ADR-0023's own e_seam). Multi-chain bodies prefix the chain
-// group on the CHAIN-OWNED roles ('c0:lat(i)', 'c1:seam' — the
-// group is the numbering table's own multi-chain layout: the outer
-// first — group 0 — then each hole in sketch order); the caps are
-// the extruded region's own and NEVER carry the group. The names
-// are stamped IN the pass that builds, beside the walk indices the
-// construction already holds (zero extra passes); the walk's other
-// edges — the bottom/top curves, the verticals, the rims — are
-// outside D1's v1 extrude vocabulary and read honestly EMPTY. The
+// NORMATIVE; ADR-0054, m7 — the contour's edges): the tables above
+// are the role tables' own walk, and the vocabulary is naming.hpp's
+// kExtFaceRoles/kExtEdgeRoles — lat(i) for chain entity i's lateral,
+// cap(lo)/cap(hi) for the region's two lids, the seam for the
+// seam-wired vertical (ADR-0023's own e_seam); on a contour chain
+// (segments/arcs, n entities) rimlo(i) and rimhi(i) for entity i's
+// curve at the lower and the greater lid, joint(i) for the vertical
+// at entity i's end joint (the chain block's edges i, n+i, 2n+i).
+// Multi-chain bodies prefix the chain group on the CHAIN-OWNED
+// roles ('c0:lat(i)', 'c0:rimlo(i)', 'c1:seam' — the group is the
+// numbering table's own multi-chain layout: the outer first —
+// group 0 — then each hole in sketch order); the caps are the
+// extruded region's own and NEVER carry the group. The names are
+// stamped IN the pass that builds, beside the walk indices the
+// construction already holds (zero extra passes); the circle
+// chains' edges — the solid circle's rim halves, the holes' closed
+// rims — stay outside the vocabulary and read honestly EMPTY. The
 // tavola (the born-of genealogy) derives in descent.hpp's
 // extrude_descent, from these same tables.
 //
@@ -376,6 +380,19 @@ inline std::unique_ptr<BRepBody> make_prism(
         seam_edge.set_shape_id({feature, ref, {}});
         seam_edge.set_name(naming::render_name(feature, ref, seam_view));
     };
+    // A contour chain's indexed edge — rimlo(i), rimhi(i), joint(i):
+    // the chain-owned group prefix exactly as lat, the role's row and
+    // the entity's index the path (ADR-0054; the same edge view the
+    // seam renders under).
+    const auto stamp_contour_edge = [&](Edge& edge, std::uint32_t role,
+                                        std::size_t i) {
+        geometry::SubshapeRef ref{};
+        if (multi_chain)
+            ref = ref.push(chain_group);
+        ref = ref.push(role).push(static_cast<std::uint32_t>(i));
+        edge.set_shape_id({feature, ref, {}});
+        edge.set_name(naming::render_name(feature, ref, seam_view));
+    };
 
     auto body = std::make_unique<BRepBody>();
     auto& shell = body->solid.shell_mut();
@@ -545,22 +562,31 @@ inline std::unique_ptr<BRepBody> make_prism(
         // direction: from J(i-1) to J_i); n+i = the top curve;
         // 2n+i = the vertical at J_i. Pushed in ID ORDER (the
         // factories' rule: id == vector index — the co-edges and the
-        // query index edges by id).
+        // query index edges by id). THE NAMES in the same pass
+        // (ADR-0054): rimlo(i) the curve at the lower lid — between
+        // cap(lo) and lat(i); rimhi(i) at the greater lid — between
+        // cap(hi) and lat(i); joint(i) the vertical at entity i's
+        // end joint — between lat(i) and lat((i+1) % n). lo/hi are
+        // the lids' own (z_lo/z_hi follow the direction, the roles
+        // follow the lids).
         for (std::size_t i = 0; i < n; ++i) {
             const std::size_t prev = (i + n - 1) % n;
             Edge eb{vid(v_base + 2 * prev), vid(v_base + 2 * i)};
             eb.set_id(eid(e_base + i));
+            stamp_contour_edge(eb, naming::kExtRimLoRole, i);
             body->edges.push_back(eb);
         }
         for (std::size_t i = 0; i < n; ++i) {
             const std::size_t prev = (i + n - 1) % n;
             Edge et{vid(v_base + 2 * prev + 1), vid(v_base + 2 * i + 1)};
             et.set_id(eid(e_base + n + i));
+            stamp_contour_edge(et, naming::kExtRimHiRole, i);
             body->edges.push_back(et);
         }
         for (std::size_t i = 0; i < n; ++i) {
             Edge ev{vid(v_base + 2 * i), vid(v_base + 2 * i + 1)};
             ev.set_id(eid(e_base + 2 * n + i));
+            stamp_contour_edge(ev, naming::kExtJointRole, i);
             body->edges.push_back(ev);
         }
 
