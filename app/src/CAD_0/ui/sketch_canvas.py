@@ -53,7 +53,7 @@ from __future__ import annotations
 import math
 from typing import Optional
 
-from PySide6.QtCore import QPoint, QPointF, Qt, Signal
+from PySide6.QtCore import QLineF, QPoint, QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QLineEdit, QWidget
 
@@ -66,10 +66,19 @@ COLOR_UNDER_DEFINED = QColor("#E8A33D")  # open chain: dash [6,3], wins over rol
 COLOR_SELECTED = QColor("#4FC1FF")       # 3px solid + 6x6 px square handles
 COLOR_PREVIEW = QColor("#9AA0A6")        # dash [2,2], 1px
 COLOR_GLYPH = QColor("#4FC1FF")          # 5px circle marker + the value as text
-COLOR_GRID = QColor("#3A3F44")           # dots, 1 world-unit pitch (fixed)
+# The reference grid (ADR-0056): VIEW STATE only — drawn behind the
+# entities, never in the recipe, never serialized, never a write. The
+# step adapts to the zoom on the {1, 2, 5} ladder so a minor line never
+# crowds the pixel floor; the grid's world (world-unit steps through the
+# view's scale) is its OWN — never the pick radius (pixels) and never the
+# solver's bands (mm), the three typed worlds of ADR-0035 D2.
+COLOR_GRID_MINOR = QColor("#3A3F44")   # the minor lines (the old dot colour)
+COLOR_GRID_MAJOR = QColor("#4A5057")   # every major (a clean decade)
+COLOR_GRID_AXIS = QColor("#5F6B76")    # the origin's axes, the reference's own
+GRID_MINOR_SPACING_MIN_PX = 10.0        # the legibility floor the step adapts to
+GRID_MAJOR_EVERY = 10                   # minors between majors — clean decades
 COLOR_REJECTION = QColor("#FF6E6E")      # canvas status bar, until next gesture
 
-GRID_PITCH = 1.0          # world units (fixed — D5.7 owns configurability)
 GESTURE_THRESHOLD_PX = 2.0    # what counts as degenerate (D5.5)
 SELECT_THRESHOLD_PX = 10.0    # nearest-entity picking (D5.2)
 # The snap's bands (the notable-point radius in PIXELS, the H/V band in
@@ -198,6 +207,28 @@ def entity_label(e: dict, chain: int, index: int) -> str:
 
 
 
+def kernel_surface_message() -> str:
+    """The startup probe (the click-test defect's root cause, named
+    before ANY gesture): every kernel surface the pure-Python UI
+    requires exists in the loaded extension? Empty when it does; the
+    named diagnosis with the rebuild remedy when it does not — the
+    condition the launcher's rsync route leaves behind (the UI refreshed
+    over an extension that predates it)."""
+    import CAD_0
+    scene = CAD_0.scene
+    missing = [name for name
+               in ("SketchGesture", "infer_gesture", "SnapBands",
+                   "notable_points", "notable_label", "snap_point",
+                   "kSnapPointPx")
+               if not hasattr(scene, name)]
+    if not missing:
+        return ""
+    return ("the compiled _CAD_0 extension is older than this UI: "
+            "{} missing — rebuild the extension (cmake --build "
+            "<build-dir> with CAD_0_BUILD_PYTHON=ON) and restart "
+            "before drawing on a sketch".format(", ".join(missing)))
+
+
 def _kernel_entity_error(entity) -> str:
     """The kernel's per-entity class check (D5.5), via the bound
     module function — ONE opinion, called before every write."""
@@ -300,6 +331,9 @@ class SketchCanvas(QWidget):
 
         # Interaction state.
         self._tool = "select"
+        self._grid_visible = True     # the reference grid, ON by default
+                                      # (view state only, ADR-0056 — never
+                                      # serialized, never a write)
         self._gesture = None          # the in-progress creation gesture
         self._selected: Optional[tuple] = None   # (chain, index)
         self._drag = None             # the in-progress handle drag
@@ -329,6 +363,39 @@ class SketchCanvas(QWidget):
         self._abort_any_interaction()
         self._tool = tool
         self.update()
+
+    # --- the reference grid (ADR-0056: view state, never a write) -------
+
+    def grid_visible(self) -> bool:
+        """The grid's visibility — view state only: toggling it pushes no
+        command, writes nothing, marks nothing dirty."""
+        return self._grid_visible
+
+    def set_grid_visible(self, visible: bool) -> None:
+        """The toolbar's toggle lands here (the shortcut with it): a
+        repaint, and nothing else — the recipe, the document and the
+        undo stack are all untouched."""
+        if self._grid_visible == bool(visible):
+            return
+        self._grid_visible = bool(visible)
+        self.update()
+
+    def grid_step(self) -> float:
+        """The adaptive step: the smallest {1, 2, 5} x 10^k whose pixel
+        spacing clears the legibility floor — a pure function of the
+        view's scale (the same zoom always the same step, ADR-0014's
+        trivial case). World units, the grid's own world."""
+        if not (self._scale > 0.0) or not math.isfinite(self._scale):
+            return 1.0  # a degenerate view invents no step
+        raw = GRID_MINOR_SPACING_MIN_PX / self._scale
+        if not (raw > 0.0) or not math.isfinite(raw):
+            return 1.0
+        decade = 10.0 ** math.floor(math.log10(raw))
+        for mantissa in (1.0, 2.0, 5.0):
+            step = mantissa * decade
+            if step * self._scale >= GRID_MINOR_SPACING_MIN_PX:
+                return step
+        return 10.0 * decade
 
     def tool(self) -> str:
         return self._tool
@@ -682,7 +749,7 @@ class SketchCanvas(QWidget):
         if self._tool == "arc" and self._gesture is not None and \
                 self._gesture["kind"] == "arc" and \
                 self._gesture["phase"] == "sweep":
-            self._complete_arc(world, event.modifiers())
+            self._complete(self._complete_arc, world, event.modifiers())
             return
 
         # Select tool: press on a handle starts the drag (D5.2).
@@ -736,11 +803,12 @@ class SketchCanvas(QWidget):
         world = self.screen_to_world(pos.x(), pos.y())
         if self._gesture is not None:
             if self._gesture["kind"] == "segment":
-                self._complete_segment(world, event.modifiers())
+                self._complete(self._complete_segment, world,
+                               event.modifiers())
             elif self._gesture["kind"] == "circle":
-                self._complete_circle(world)
+                self._complete(self._complete_circle, world)
             elif self._gesture["kind"] == "rectangle":
-                self._complete_rectangle(world)
+                self._complete(self._complete_rectangle, world)
             elif self._gesture["kind"] == "arc" and \
                     self._gesture["phase"] == "radius":
                 self._finish_arc_radius(world)
@@ -833,6 +901,46 @@ class SketchCanvas(QWidget):
     # command); it never contains the inference. SHIFT at the completing
     # event SUPPRESSES the snaps: the pointer's raw values, no constraint
     # (D5.4's SHIFT-accept inverted — the snap is the default now).
+
+    def _complete(self, run, *args) -> None:
+        """THE GESTURE'S OWN REFUSAL FLOOR (the click-test defect): a
+        completing handler that dies mid-flight — a kernel surface the
+        loaded extension predates, any failure in the inference or the
+        write — is a REFUSAL BY NAME on the pinned channel, never an
+        exception swallowed by the Qt event dispatch (the silent death
+        that left the preview following the cursor with nothing written).
+        The message names the cause and the remedy; the recipe is
+        untouched; the gesture ENDS."""
+        try:
+            run(*args)
+        except Exception as exc:  # noqa: BLE001 — the channel's own floor
+            self._reject(self._completion_refusal_words(exc))
+
+    @staticmethod
+    def _completion_refusal_words(exc) -> str:
+        """The refusal's words: the exception's own name and text, the
+        stale-build diagnosis when the kernel surface is missing (the
+        launcher's rsync route: the pure-Python UI newer than the
+        compiled extension it runs on), the remedy with it."""
+        import CAD_0
+        text = "{}: {}".format(type(exc).__name__, exc)
+        if isinstance(exc, AttributeError):
+            scene = CAD_0.scene
+            missing = [name for name
+                       in ("SketchGesture", "infer_gesture", "SnapBands",
+                           "notable_points", "notable_label", "snap_point",
+                           "kSnapPointPx")
+                       if not hasattr(scene, name)]
+            if missing:
+                text = ("the loaded _CAD_0 extension predates the "
+                        "kernel's inference surface ({} missing) — the "
+                        "pure-Python UI is newer than the compiled build "
+                        "it runs on. Remedy: rebuild the extension "
+                        "(cmake --build <build-dir> with "
+                        "CAD_0_BUILD_PYTHON=ON) and restart the app"
+                        .format(", ".join(missing)))
+        return ("gesture refused: " + text +
+                " — nothing was written; the sketch is untouched")
 
     def _infer(self, kind: str, a, b, c=None, snaps_enabled=True):
         """The kernel's inference on the recipe as it stands: the typed
@@ -1747,20 +1855,58 @@ class SketchCanvas(QWidget):
         p.end()
 
     def _draw_grid(self, p) -> None:
-        pitch_px = self.px(GRID_PITCH)
-        if pitch_px < 4.0:
-            return  # below one dot per 4 px: nothing legible to draw
-        x0, _y0 = self.screen_to_world(0, 0)
-        x1, _y1 = self.screen_to_world(self.width(), self.height())
-        i0, i1 = math.ceil(x0 / GRID_PITCH), math.floor(x1 / GRID_PITCH)
-        j0, j1 = math.ceil(_y1 / GRID_PITCH), math.floor(_y0 / GRID_PITCH)
-        if (i1 - i0) * (j1 - j0) > 4000:
-            return  # the same legibility guard, hard-capped
-        p.setPen(COLOR_GRID)
+        """The reference grid (ADR-0056), behind every entity: the
+        adaptive minor/major lines and the origin's axes, in BATCHES —
+        one draw call per class (drawLines with a QLineF list), never a
+        call per line: the viewport's own measured lesson (607.97 ms ->
+        11.16 ms per frame) is a house law, and the grid is the one
+        surface that could quietly break it. Pure view state: nothing
+        of it is in the recipe, nothing of it is written."""
+        if not self._grid_visible:
+            return
+        step = self.grid_step()
+        if not (step > 0.0) or not math.isfinite(step):
+            return
+        x0, y1 = self.screen_to_world(0, 0)
+        x1, y0 = self.screen_to_world(self.width(), self.height())
+        i0, i1 = math.ceil(x0 / step), math.floor(x1 / step)
+        j0, j1 = math.ceil(y0 / step), math.floor(y1 / step)
+        # The legibility guard, the old dot grid's own: a canvas so
+        # degenerate it would ask for a world of lines draws none.
+        if (i1 - i0) > 4000 or (j1 - j0) > 4000:
+            return
+        top = 0.0
+        bottom = float(self.height())
+        left = 0.0
+        right = float(self.width())
+        minors_v, majors_v = [], []
         for i in range(i0, i1 + 1):
-            for j in range(j0, j1 + 1):
-                sx, sy = self.world_to_screen(i * GRID_PITCH, j * GRID_PITCH)
-                p.drawPoint(QPoint(int(sx), int(sy)))
+            sx, _sy = self.world_to_screen(i * step, 0.0)
+            line = QLineF(sx, top, sx, bottom)
+            (majors_v if i % GRID_MAJOR_EVERY == 0
+             else minors_v).append(line)
+        minors_h, majors_h = [], []
+        for j in range(j0, j1 + 1):
+            _sx, sy = self.world_to_screen(0.0, j * step)
+            line = QLineF(left, sy, right, sy)
+            (majors_h if j % GRID_MAJOR_EVERY == 0
+             else minors_h).append(line)
+        # ONE draw call per class (the batch law above).
+        p.setPen(QPen(COLOR_GRID_MINOR, 1))
+        p.drawLines(minors_v + minors_h)
+        p.setPen(QPen(COLOR_GRID_MAJOR, 1))
+        p.drawLines(majors_v + majors_h)
+        # The origin's axes — the reference the grid itself measures from.
+        axes = []
+        if i0 <= 0 <= i1:
+            sx, _sy = self.world_to_screen(0.0, 0.0)
+            axes.append(QLineF(sx, top, sx, bottom))
+        if j0 <= 0 <= j1:
+            _sx, sy = self.world_to_screen(0.0, 0.0)
+            axes.append(QLineF(left, sy, right, sy))
+        if axes:
+            p.setPen(QPen(COLOR_GRID_AXIS, 1))
+            p.drawLines(axes)
 
     def _pen(self, color: QColor, width: float, style=None):
         pen = QPen(color, int(width))

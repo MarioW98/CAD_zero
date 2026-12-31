@@ -111,11 +111,12 @@ are read from the files themselves.
 |-----|-------|--------|
 | [ADR-0054](0054-the-extrusion-rim-and-joint-edges.md) | The extrusion's rim and joint edges: rimlo(i), rimhi(i), joint(i) | Proposed 2026-01-01 (AI-draft, the human review pending) |
 
-### The sketcher's usability (0055)
+### The sketcher's usability (0055–0056)
 
 | ADR | Title | Status |
 |-----|-------|--------|
 | [ADR-0055](0055-the-gesture-inference.md) | The gesture snaps and authors its own constraints (SK1 m1) | Proposed 2026-01-01 (AI-draft, the human review pending) |
+| [ADR-0056](0056-the-three-worlds-and-the-grid.md) | The three worlds of pointing, and the grid as view state (SK2) | Proposed 2026-01-01 (AI-draft, the human review pending) |
 
 ## Reading order
 
@@ -140,7 +141,7 @@ Which decisions carry which phase of the roadmap.
 | C / C+ — viewport, desktop app, native format, bindings | [0006](0006-ui-primary-pyside6.md), [0007](0007-native-format-versioning.md), [0007a](0007a-binary-blob-container.md), [0009](0009-threading-model.md), [0011](0011-nanobind-vs-pybind11.md), [0017](0017-viewport-architecture.md), [0018](0018-pyside6-ui-integration.md), [0019](0019-project-rename.md), [0020](0020-python-bindings-build.md) |
 | D — radial-edge B-Rep topology, queries, convex booleans | [0012](0012-non-manifold-topology.md), [0021](0021-brep-topology-data-structure.md)–[0025](0025-proper-greiner-hormann.md), [0037](0037-the-coplanar-class.md) |
 | E — SDF → B-Rep bridge | [0026](0026-sdf-brep-bridge.md); the inverse's sign: [0035](0035-h2-numerical-taxonomy.md) |
-| F — modeling: boolean feature slice, sketcher, constraint solver, [0055](0055-the-gesture-inference.md) | [0027](0027-phase-f-boolean-feature-slice.md), [0028](0028-sdf-bounds-smooth-blend-dilation.md), [0029](0029-twist-warp-contract.md), [0030](0030-sketcher-mvp.md), [0040](0040-the-sketch.md) |
+| F — modeling: boolean feature slice, sketcher, constraint solver, [0055](0055-the-gesture-inference.md), [0056](0056-the-three-worlds-and-the-grid.md) | [0027](0027-phase-f-boolean-feature-slice.md), [0028](0028-sdf-bounds-smooth-blend-dilation.md), [0029](0029-twist-warp-contract.md), [0030](0030-sketcher-mvp.md), [0040](0040-the-sketch.md) |
 | G1 — topology and exact primitives | [0031](0031-exact-brep-kernel.md), [0032](0032-g1-topology-and-exact-primitives.md) |
 | G2 — exact booleans, fillet and chamfer with their extensions | [0033](0033-g2-exact-booleans-and-first-fillet.md), [0038](0038-the-extended-booleans-act-two.md), [0039](0039-the-fillet.md), [0043](0043-the-general-fillet-stage-1.md), [0045](0045-the-chamfer-stage-1.md) |
 | H1 / H2 — the arithmetic boundary and the numerical taxonomy | [0034](0034-h1-arithmetic-boundary.md), [0035](0035-h2-numerical-taxonomy.md), [0036](0036-persistent-naming-and-shape-history.md), [0037](0037-the-coplanar-class.md), [0054](0054-the-extrusion-rim-and-joint-edges.md) |

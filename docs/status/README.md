@@ -538,6 +538,26 @@ what those runs verify, day after day:
   queue behind it: SK2 trim/extend/split, SK3 the new constraint
   families, SK5 the sketch on a face): it does NOT move the S11
   baseline (96% REJECT) — said, not hidden.
+- **SK2 — THE CLICK-TEST DEFECT, CURATED 2026-01-01** (ADR-0056,
+  AI-draft — the review PENDING): the maintainer's click-test of SK1
+  m1 found the sketcher's gestures dying silently (the preview lived,
+  no entity, no refusal). THE ACCERTATA CAUSE: under the desktop
+  route the launcher refreshes the pure-Python UI over a compiled
+  extension it did NOT rebuild (the auto-build runs only when
+  build/python is absent) — the canvas then calls the inference
+  surfaces SK1-m1 added, the completing handler dies on the missing
+  attribute, and Qt swallows the exception: a refusal without a name.
+  A REGRESSION CLASS OF SK1-M1 (the first pure-UI change coupled to
+  new compiled surfaces), reproduced headless on the launcher's own
+  assembly. The cure: every completing gesture runs inside a refusal
+  floor that NAMES the cause and the remedy on the pinned channel
+  (the stale-build condition included, the recipe untouched), and the
+  same condition is probed and named at startup. The admission is
+  never loosened. With it: the reference grid as VIEW STATE (toggle
+  from the toolbar, Ctrl+G, adaptive {1,2,5} step, majors, origin
+  axes, batched, behind the entities — never in the recipe); the
+  three worlds of pointing pinned in ADR-0056 with snap-to-grid
+  registered as a future morso.
 - **The inverse bridge's full direction** (B-Rep → SDF) — the sign
   and the watertight contract are IN (H2-u4 m1, the generalized
   winding number), and the sign's evaluation is HIERARCHICAL since

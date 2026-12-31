@@ -88,6 +88,20 @@ class MainWindow(QMainWindow):
             print(f"Warning: CAD_0 kernel not available: {e}")
             print("  Set PYTHONPATH to include the build/python directory.")
 
+        # The stale-build probe (the click-test defect's root cause,
+        # named BEFORE any gesture can die on it): the launcher refreshes
+        # the pure-Python UI over a compiled extension it did not
+        # rebuild — the sketch canvas would then die silently at the
+        # first completing gesture (the exception swallowed by Qt's
+        # dispatch). The probe names the missing surfaces and the
+        # rebuild remedy HERE, at the door.
+        if self._has_kernel:
+            from .sketch_canvas import kernel_surface_message
+            stale = kernel_surface_message()
+            if stale:
+                print("CAD_0: " + stale)
+                QMessageBox.warning(self, "Kernel out of date", stale)
+
         # Track shape parameters and types for interactive editing.
         self._node_params = {}  # node_id → {param_name: value}
         self._node_types = {}   # node_id → "sphere"|"box"|"cylinder"|"torus"
@@ -559,6 +573,20 @@ class MainWindow(QMainWindow):
             self._sketch_toolbar.addAction(act)
             self._tool_actions[tool] = act
         self._tool_actions["select"].setChecked(True)
+        # The reference grid's toggle (ADR-0056): VIEW STATE only — the
+        # action flips the ACTIVE canvas's flag, no command, no write,
+        # no dirty flag. Outside the exclusive group (it is not a tool).
+        grid_act = QAction("Grid", self, checkable=True)
+        grid_act.setShortcut(QKeySequence("Ctrl+G"))
+        grid_act.setToolTip(
+            "Grid (Ctrl+G): the adaptive reference grid behind the "
+            "entities — view state only, never in the recipe")
+        grid_act.setStatusTip(grid_act.toolTip())
+        grid_act.setChecked(True)
+        grid_act.triggered.connect(
+            lambda checked: self._on_grid_action(checked))
+        self._sketch_toolbar.addAction(grid_act)
+        self._grid_action = grid_act
         self.addToolBar(self._sketch_toolbar)
         # No sketch view is open at startup: hidden (the choice above).
         self._sketch_toolbar.setVisible(False)
@@ -1550,6 +1578,14 @@ class MainWindow(QMainWindow):
         if view is not None:
             view.set_tool(tool)
 
+    def _on_grid_action(self, checked) -> None:
+        """The grid's toggle: the ACTIVE canvas's flag and a repaint —
+        nothing else (ADR-0056: view state, never a write, never a
+        command, never the dirty flag)."""
+        view = self._active_sketch_view()
+        if view is not None:
+            view.set_grid_visible(checked)
+
     def _on_tab_changed(self, _index: int) -> None:
         self._sync_sketch_selector()
         self._update_constraints_menu()
@@ -1557,7 +1593,8 @@ class MainWindow(QMainWindow):
     def _sync_sketch_selector(self) -> None:
         """Reflect the active view in the selector: toolbar visibility,
         the checked action (the view's OWN tool — per-view state, the
-        canvas keeps it, the selector only mirrors it) and the
+        canvas keeps it, the selector only mirrors it), the grid's
+        own check (the view's flag, the same mirror) and the
         empty-sketch hint. Called on every tab change and on every
         view open/close; idempotent."""
         view = self._active_sketch_view()
@@ -1566,6 +1603,7 @@ class MainWindow(QMainWindow):
             tool = view.tool()
             for name, act in self._tool_actions.items():
                 act.setChecked(name == tool)
+            self._grid_action.setChecked(view.grid_visible())
             self._update_empty_hint(view)
 
     def _update_empty_hint(self, view: Optional[SketchCanvas]) -> None:

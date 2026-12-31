@@ -155,6 +155,34 @@ with every step). The format is untouched throughout — NO-BUMP.
   column, zero sanitizer reports; pytest 331 passed / 2 skipped (release
   and clang; the debug member PASS). NO-BUMP; the S11 baseline untouched.
 
+### SK2 — 2026-01-01 — The gesture commits; the silent refusal dies; the grid (ADR-0056)
+
+- The maintainer's click-test found the sketcher's gestures dying
+  silently (the preview lived, no entity, no refusal). Cause accertata:
+  the launcher refreshes the pure-Python UI over a compiled extension it
+  did not rebuild — the completing handler died on the missing inference
+  surface and Qt swallowed the exception. A regression class of SK1-m1
+  (the first pure-UI change coupled to new compiled surfaces),
+  reproduced headless on the launcher's own assembly.
+- The cure (ADR-0056): every completing gesture runs inside a refusal
+  floor that NAMES the cause and the remedy on the pinned channel (the
+  stale build included — verified on the launcher's assembly: the
+  startup probe names it at the door, the release is refused with the
+  rebuild remedy, the recipe untouched); the reference grid lands as
+  VIEW STATE (toolbar toggle + Ctrl+G, adaptive {1,2,5} step, majors,
+  origin axes, batched behind the entities, never serialized). The
+  admission is never loosened; snap-to-grid registered as a future
+  morso.
+- Tests first: test_ui_sketch_gesture_commit.py (5: per-tool commit,
+  the stale-surface refusal RED on the base with the exact symptom, the
+  startup probe, undo/redo id-stable, the recipe bit-identical) and
+  test_ui_sketch_grid.py (5: the ladder, the toggle, view-state-only —
+  save/load byte-identical, no dirty flag, no undo entry — no
+  interference, the batch law). Measured on g++-14 14.2.0, gcc debug
+  ASan/UBSan and clang 19.1.7: doctest 1164/1164 per column, ctest 2/2
+  per column; pytest 341 passed / 2 skipped (release and clang).
+  NO-BUMP; the S11 baseline untouched.
+
 ## [v0.1.0-alpha] — 2026-10-15
 
 First tagged release of CAD_0 — a dual-representation CAD kernel (native SDF + B-Rep) in C++20 and Python, with no third-party CAD kernel dependency.
