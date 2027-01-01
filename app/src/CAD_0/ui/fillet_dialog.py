@@ -269,6 +269,19 @@ class FilletDialog(QDialog):
                     self._combo.setCurrentIndex(i)
                     break
         self._reload_edges()
+        # THE SELECTION'S OWN ANSWER (the click-test's "invalid
+        # selection"): the tree's current node is not an operand — the
+        # list offers the bodies that are, and the status says so
+        # instead of pre-selecting the first one in silence.
+        if self._scene is not None and self._selected_node_id is not None:
+            node = self._scene.get_node(self._selected_node_id)
+            if node is not None and \
+                    self._selected_node_id not in self._bodies:
+                self._status.setText(
+                    "The selected node {} (id {}) carries no exact "
+                    "side — the fillet consumes an operand's exact "
+                    "side. Pick an operand from the list (the bodies "
+                    "that carry one).".format(node.name, node.id))
 
     def _reload_edges(self) -> None:
         self._edges.clear()
@@ -310,6 +323,22 @@ class FilletDialog(QDialog):
                 "fillet references the edge BY NAME)".format(unnamed))
         self._annotate_rows()
         self._on_edge_selected()
+        # THE QUERY'S OWN ANSWER (the click-test's "query without edges
+        # in class"): an operand whose exact side names no edge gives
+        # the picker nothing to pick — said with the remedy, never an
+        # empty list.
+        if not listed:
+            node = self._scene.get_node(node_id) \
+                if self._scene is not None else None
+            self._status.setText(
+                "The operand {} (id {}) names no edge — its exact side "
+                "carries {} edge(s), none of them named, and the "
+                "fillet references an edge BY NAME. Remedy: pick an "
+                "operand whose exact side carries named edges (the "
+                "box's planes, the extrude's rims and joints), or "
+                "model the body as one of those.".format(
+                    node.name if node is not None else "?", node_id,
+                    unnamed))
 
     # ----- the wall said on the row (m6-correttiva-ter, defect A) ----
 
@@ -340,8 +369,18 @@ class FilletDialog(QDialog):
             base = item.data(_ROLE_BASE) or name
             try:
                 verdict = self._scene.fillet_admission(name, radius)
-            except (ValueError, RuntimeError):
-                item.setText(base)
+            except Exception as exc:  # noqa: BLE001 — said on the row
+                # The admission's own refusal leaves the row's words
+                # (the verdict below says OUT with its class); any
+                # OTHER death is named on the row, never a mute base
+                # text (the click-test's rule: no silence on this
+                # path).
+                if isinstance(exc, (ValueError, RuntimeError)):
+                    item.setText(base)
+                    continue
+                item.setText("{}   v1: OUT — the admission raised "
+                             "{}: {}".format(base, type(exc).__name__,
+                                             exc))
                 continue
             item.setData(_ROLE_VERDICT, verdict)
             item.setText("{}   {}".format(base, _verdict_text(verdict)))
@@ -435,15 +474,16 @@ class FilletDialog(QDialog):
             # kernel doors through the widened dispatch).
             try:
                 self._apply_route(refs[0], radius)
-            except (ValueError, RuntimeError) as exc:
+            except Exception as exc:  # noqa: BLE001 — quoted, never mute
                 # The kernel's refusal, QUOTED verbatim — the band's
                 # bound is already inside the message (the offending
                 # number and the limit); the dialog stays open for the
-                # next try. (Both exception kinds cross the binding:
-                # the class refusals as ValueError, the scene's own
-                # doors as RuntimeError — the bridge's documented
-                # contract.)
-                self._status.setText(str(exc))
+                # next try. (Both refusal kinds cross the binding: the
+                # class refusals as ValueError, the scene's own doors
+                # as RuntimeError — the bridge's documented contract.
+                # A death of any OTHER class is quoted with its type:
+                # the base let it leave the slot silently.)
+                self._status.setText(self._refusal_words(exc))
                 return
             self.accept()
             return
@@ -464,7 +504,17 @@ class FilletDialog(QDialog):
         try:
             self._apply_route_multi(
                 [(r, radius) for r in refs], "FilletMulti")
-        except (ValueError, RuntimeError) as exc:
-            self._status.setText(str(exc))
+        except Exception as exc:  # noqa: BLE001 — quoted, never mute
+            self._status.setText(self._refusal_words(exc))
             return
         self.accept()
+
+    @staticmethod
+    def _refusal_words(exc: BaseException) -> str:
+        """A refusal's words in the status area: the kernel's own
+        message for the binding's refusal carriers (their text is
+        already the house's named error), the type's name prefixed for
+        any other death."""
+        if isinstance(exc, (ValueError, RuntimeError)):
+            return str(exc)
+        return "{}: {}".format(type(exc).__name__, exc)

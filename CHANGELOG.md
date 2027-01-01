@@ -224,6 +224,38 @@ with every step). The format is untouched throughout — NO-BUMP.
   CI's Xvfb step is their judging column). NO-BUMP; tests/golden and
   core/io untouched.
 
+### SK2 m1 click-test A — 2027-01-01 — Feature → Fillet answers, never silence
+
+- THE MAINTAINER'S CLICK-TEST, SINTOMO A: "Feature → Fillet, cliccato,
+  non fa nulla — nessuna dialog, nessun messaggio" after the protocol's
+  chain → extrude → subtract. PRE-EXISTING, not a regression of SK2 m1
+  (the handler and the dialog last changed before b87fd3e; the 11
+  lines SK2 m1 touched in main_window.py are the tool table and a
+  docstring). Accertata cause: the command ran inside a Qt slot with
+  NO refusal floor — an exception in the import, in the dialog's
+  construction (the kernel's operand query over every node) or in the
+  modal loop is printed to stderr and swallowed by the slot; a scene
+  with nothing the fillet consumes opened an EMPTY list. The
+  maintainer's own trigger did not reproduce in this sandbox (the
+  dialog opened in every scene state built through the real UI flow
+  and the scene API — declared, not claimed).
+- THE MORSO: the command opens the dialog or SAYS why it did not — the
+  cause and the remedy on the status channel (the status bar + the
+  message box the window's own refusals use): no operand with an
+  exact side (remedy: create a Box or extrude a closed sketch); an
+  internal exception named by type and text, its traceback on the
+  terminal; the kernel missing, with the remedy. The dialog's own
+  quiet answers speak too: an operand whose exact side names no edge,
+  a selection that is not an operand, an Apply death of any class
+  (quoted by type). No admission widened.
+- Tests first: bindings/python/tests/test_ui_fillet_click_test.py (6:
+  the internal exception, the operand-less scene, the operand without
+  named edges, the non-operand selection, an Apply death of any
+  class, the out-of-class hand-drawn chain — the extrude's certificate
+  refusal visible and Fillet saying why). Red on 96eb165: 5 failed
+  (the exception left on_fillet, the empty dialog opened, two mute
+  statuses, the IndexError left _on_apply). NO-BUMP.
+
 ## [v0.1.0-alpha] — 2026-10-15
 
 First tagged release of CAD_0 — a dual-representation CAD kernel (native SDF + B-Rep) in C++20 and Python, with no third-party CAD kernel dependency.

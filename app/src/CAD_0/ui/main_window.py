@@ -606,17 +606,71 @@ class MainWindow(QMainWindow):
         sees the name the kernel uses), the radius the authored
         parameter. The application is ONE undo command; every refusal
         is the kernel's own words with the bound carried (the dialog
-        quotes them, never a paraphrase)."""
+        quotes them, never a paraphrase).
+
+        THE COMMAND ANSWERS, NEVER SILENCE (the click-test's defect:
+        "Feature → Fillet, cliccato, non fa nulla"): this handler runs
+        inside a Qt slot, where an exception is printed and swallowed —
+        the import, the construction (the kernel's operand query over
+        every node) and the modal loop each had no floor, and a scene
+        with nothing the fillet consumes opened an empty list. The
+        command now OPENS the dialog or SAYS why it did not — the
+        cause and the remedy on the status channel (the status bar,
+        and the message box the window's own refusals use); an internal
+        exception is named by type and text, its traceback on the
+        terminal where the origin is."""
         if not self._has_kernel:
-            QMessageBox.warning(self, "No kernel",
-                                "C++ kernel not available.")
+            QMessageBox.warning(
+                self, "No kernel",
+                "C++ kernel not available. Remedy: rebuild the "
+                "extension (cmake --build <build-dir> with "
+                "CAD_0_BUILD_PYTHON=ON) or start the app through "
+                "scripts/start_codespaces.sh (it sets PYTHONPATH to "
+                "the build/python directory), then restart.")
             return
-        from .fillet_dialog import FilletDialog
-        dialog = FilletDialog(
-            self._scene, self._selected_node_id,
-            apply_route=self._apply_fillet,
-            apply_route_multi=self._apply_fillet_multi, parent=self)
-        dialog.exec()
+        from . import fillet_dialog
+        try:
+            candidates = fillet_dialog.operand_candidates(self._scene)
+        except Exception as exc:  # noqa: BLE001 — the command's floor
+            self._fillet_did_not_open(exc)
+            return
+        if not candidates:
+            self._fillet_speaks(
+                "Feature → Fillet did not open: no body in the scene "
+                "carries an exact side — the fillet consumes the exact "
+                "side (an exact subtract, an extrude's own B-Rep, a "
+                "fitted primitive). Remedy: create a Box (Create → "
+                "Box) or extrude a closed sketch (Feature → Extrude), "
+                "then re-open Feature → Fillet.")
+            return
+        try:
+            dialog = fillet_dialog.FilletDialog(
+                self._scene, self._selected_node_id,
+                apply_route=self._apply_fillet,
+                apply_route_multi=self._apply_fillet_multi, parent=self)
+            dialog.exec()
+        except Exception as exc:  # noqa: BLE001 — the command's floor
+            self._fillet_did_not_open(exc)
+
+    def _fillet_speaks(self, text: str) -> None:
+        """The command's refusal on the status channel: the status bar
+        keeps the words, the message box makes sure they are read."""
+        self._status.showMessage(text)
+        QMessageBox.information(self, "Feature → Fillet", text)
+
+    def _fillet_did_not_open(self, exc: BaseException) -> None:
+        """The command's floor: the dialog died on the way up — the
+        exception NAMED by type and text (never a swallowed silence),
+        the scene intact, the traceback on the terminal for the
+        origin."""
+        import traceback
+        traceback.print_exc()
+        self._fillet_speaks(
+            "Feature → Fillet did not open: {}: {}. The scene is intact "
+            "(nothing was written). Remedy: re-open Feature → Fillet; "
+            "if it refuses again, report these words with the scene — "
+            "the terminal carries the traceback's origin.".format(
+                type(exc).__name__, exc))
 
     def _apply_fillet_multi(self, entries, name_hint: str = "") -> int:
         """The dialog's CONTEMPORANEA Apply route (G5 m5, ADR-0043
