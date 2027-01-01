@@ -579,6 +579,26 @@ what those runs verify, day after day:
   ACCEPTANCE act (protocol 0035 D6), not before — the mothers stay
   as written. The ladder: SK2-m2 the deletion's map, m3 the trim,
   m4 the extend; SK1-m2/m3 queued, not cancelled.
+- **SK2 m1 — THE CLICK-TEST'S TWO DEFECTS, CURATED 2027-01-01**
+  (ADR-0058, AI-draft — the review PENDING). SINTOMO A, "Feature →
+  Fillet does nothing": PRE-EXISTING (the handler and the dialog
+  untouched by SK2 m1) — the command ran inside a Qt slot with no
+  refusal floor: an exception printed and swallowed, an empty dialog
+  otherwise. It now opens the dialog or says why not — the cause and
+  the remedy on the status channel, an internal exception named by
+  type and text, its traceback on the terminal. SINTOMO B, the
+  split's "RuntimeError ... si sono persi i constraint": a
+  REGRESSION of SK2 m1 — the operand remap ran IN PLACE and a
+  mid-list refusal left the constraint list half-shifted over entities
+  that never split (the solver drops such constraints from its count),
+  and the split replaced the canvas's solver session while the
+  window's registered one stayed on the pre-split list. The morsi: the
+  remap on a COPY, written with the entities (a refusal lands whole);
+  the refusal NAMES the constraint (the solver's render, its position
+  #k of n, the removal route the workbench has); a pin's FIELD operand
+  follows its end; ONE session per node; the canvas's channel carries
+  the kernel's words without the exception's class name. The
+  whole-entity kinds still refuse on the divided root — never relaxed.
 - **The inverse bridge's full direction** (B-Rep → SDF) — the sign
   and the watertight contract are IN (H2-u4 m1, the generalized
   winding number), and the sign's evaluation is HIERARCHICAL since

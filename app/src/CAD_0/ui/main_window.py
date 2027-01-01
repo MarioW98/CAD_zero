@@ -1422,7 +1422,7 @@ class MainWindow(QMainWindow):
         self.open_sketch_view(state["node_id"])
         self._status.showMessage(
             f"Created {self._scene.get_node(state['node_id']).name} "
-            "— pick a tool on the sketch toolbar (1–5) and drag to draw",
+            "— pick a tool on the sketch toolbar (1–6) and drag to draw",
             4000)
 
     def open_sketch_view(self, node_id: int) -> Optional[SketchCanvas]:

@@ -923,12 +923,21 @@ class SketchCanvas(QWidget):
 
     @staticmethod
     def _completion_refusal_words(exc) -> str:
-        """The refusal's words: the exception's own name and text, the
-        stale-build diagnosis when the kernel surface is missing (the
-        launcher's rsync route: the pure-Python UI newer than the
-        compiled extension it runs on), the remedy with it."""
+        """The refusal's words: the kernel's own message for the
+        binding's refusal carriers (the scene's doors speak as
+        RuntimeError, the class refusals as ValueError — their text is
+        already the house's NAMED error, the exception's class name is
+        not: the click-test read "RuntimeError" where the split's own
+        refusal stood); any OTHER exception is an internal error and
+        keeps its type's name. The stale-build diagnosis when the
+        kernel surface is missing (the launcher's rsync route: the
+        pure-Python UI newer than the compiled extension it runs on),
+        the remedy with it."""
         import CAD_0
-        text = "{}: {}".format(type(exc).__name__, exc)
+        if isinstance(exc, (RuntimeError, ValueError)):
+            text = str(exc)
+        else:
+            text = "{}: {}".format(type(exc).__name__, exc)
         if isinstance(exc, AttributeError):
             scene = CAD_0.scene
             missing = [name for name
@@ -1580,15 +1589,21 @@ class SketchCanvas(QWidget):
         def execute():
             # The kernel's own surface: the halves, the bands, the map's
             # emission (declared to the scene, consumed by the rebuild
-            # below, drained there — never serialized). A refusal
+            # below, drained there — never serialized), and the
+            # constraint operands' shift with the map — computed on a
+            # copy, written with the entities (a refusal lands whole:
+            # the node's list never stays half-shifted). A refusal
             # throws with the words; the refusal floor carries them.
             scene.sketch_split_entity(node_id, chain, index,
                                       world[0], world[1])
-            # The session re-hydrates from the node (the constraint
-            # operands moved with the map — the C++ side already
-            # shifted the payload; a stale session would write them
-            # back at the next constraint act).
-            self._session = None
+            # THE ONE SESSION re-reads the node (the constraint operands
+            # moved with the map — the C++ side shifted the payload).
+            # The same object the main window registered for this node:
+            # its rows, its list and its DoF counter follow with it (a
+            # fresh session hydrating here left the registered one on
+            # the pre-split list — the click-test's "lost constraints").
+            if session is not None:
+                session.rehydrate()
             self._after_write()
 
         def undo():
@@ -1596,7 +1611,6 @@ class SketchCanvas(QWidget):
             if session is not None:
                 session.restore(snap_constraints)
             _feature_reference_restore(scene, snap_refs)
-            self._session = None
             self._after_write()
 
         if self._stack is not None:

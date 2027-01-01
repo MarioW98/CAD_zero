@@ -3685,10 +3685,14 @@ public:
     // moves exactly as the entity it addresses (the point operands of
     // the divided entity follow the halves: the START endpoint stays
     // with the first half's root, the END endpoint moves to the born
-    // half's), and a WHOLE-ENTITY operand on the divided root REFUSES
-    // the split by name (the length died with the whole — the remedy
-    // rides the message): the gesture either lands whole or refuses
-    // whole, never a half-written sketch.
+    // half's; a pin's FIELD operand follows by its end the same way),
+    // and a WHOLE-ENTITY operand on the divided root REFUSES the split
+    // by name — the constraint's own render, its authored position and
+    // the removal route in the message (the length died with the
+    // whole): the gesture either lands whole or refuses whole — the
+    // remap is computed on a copy and written with the entities, so a
+    // refusal never leaves the list half-shifted, never a half-written
+    // sketch.
     std::vector<std::pair<std::uint32_t, std::uint32_t>>
     sketch_split_entity(std::uint32_t id, std::size_t chain,
                         std::size_t index, math::Vec2d point) {
@@ -3710,9 +3714,18 @@ public:
         sdf::validate_sketch_entity(halves.first);
         sdf::validate_sketch_entity(halves.second);
 
-        // ---- The constraint operands' disposition, BEFORE the move:
-        // the refusal lands whole (nothing written), the remap is the
-        // map's own arithmetic applied to the list.
+        // ---- The constraint operands' disposition, computed on a COPY
+        // of the authored list (the click-test's morso: the pass ran
+        // in place and a mid-list refusal left the constraints before
+        // the culprit SHIFTED over entities that never split — a
+        // coincidence addressing an entity that is not there, a
+        // constraint the solver silently drops from its count). The
+        // refusal lands whole: the node's list is untouched until the
+        // write below moves the copy in. The remap is the map's own
+        // arithmetic applied to every operand; the refusal NAMES the
+        // constraint (its render, its authored position) and the route
+        // to its removal as the workbench has it.
+        auto remapped = n->sketch_constraints;
         const auto shift_ref = [&](sdf::SketchEntityRef& ref) {
             if (ref.chain != chain) return;
             if (ref.entity > index) ++ref.entity;
@@ -3725,17 +3738,32 @@ public:
                 p.entity.entity = index + 1;  // the END endpoint lives
                                              // on the born half
         };
-        for (sdf::SketchConstraint& c : n->sketch_constraints) {
+        for (std::size_t k = 0; k < remapped.size(); ++k) {
+            sdf::SketchConstraint& c = remapped[k];
             const auto whole_refuses = [&](const char* what) {
+                const std::size_t after = remapped.size() - k - 1;
                 throw std::runtime_error(
                     std::string("Scene::sketch_split_entity: the "
-                                "constraint ('") +
-                    what + "' on chain " + std::to_string(chain) +
-                    " entity " + std::to_string(index) +
-                    ") addresses the DIVIDED entity as a whole - the "
-                    "split kills the whole it constrains, and the "
-                    "reference is never guessed. Remedy: remove the "
-                    "constraint first, or split another entity.");
+                                "constraint #") +
+                    std::to_string(k + 1) + " of " +
+                    std::to_string(remapped.size()) + " (" +
+                    sdf::describe_constraint(c, n->sketch) + ", " + what +
+                    ") addresses the DIVIDED entity as a whole (chain " +
+                    std::to_string(chain) + " entity " +
+                    std::to_string(index) +
+                    "): the split kills the whole it constrains, and "
+                    "the reference is never guessed. Remedy: remove the "
+                    "constraint first (" +
+                    (after == 0
+                         ? std::string("it is the list's last: "
+                                       "Constraints → Remove last "
+                                       "constraint takes it")
+                         : std::to_string(after) +
+                               " constraint(s) follow it, and "
+                               "Constraints → Remove last constraint "
+                               "takes the list's LAST — remove those "
+                               "first") +
+                    "), or split another entity.");
             };
             switch (c.kind) {
             case sdf::SketchConstraint::Kind::Coincidence:
@@ -3771,10 +3799,16 @@ public:
                 shift_ref(c.ea);
                 break;
             case sdf::SketchConstraint::Kind::Pin:
+                // A pin addresses a POINT through a field, never the
+                // whole: the segment's field table (sketch_field_name:
+                // x0, y0 | x1, y1 — the only divisible kind) decides
+                // the half. The start fields stay with the first half
+                // (the root the divided entity keeps); the end fields
+                // move to the born half exactly as an END endpoint does.
                 if (c.pin.entity.chain == chain &&
-                    c.pin.entity.entity == index)
-                    whole_refuses("pin");
-                shift_ref(c.pin.entity);
+                    (c.pin.entity.entity > index ||
+                     (c.pin.entity.entity == index && c.pin.field >= 2)))
+                    ++c.pin.entity.entity;
                 break;
             }
         }
@@ -3807,12 +3841,15 @@ public:
                      to}});
         }
 
-        // ---- The write, last: the middle insert itself.
+        // ---- The write, last: the middle insert itself, and the
+        // remapped list with it (ONE act — the entities and the
+        // constraints that address them move together or not at all).
         n->sketch[chain].entities[index] = halves.first;
         n->sketch[chain].entities.insert(
             n->sketch[chain].entities.begin() +
                 static_cast<std::ptrdiff_t>(index) + 1,
             halves.second);
+        n->sketch_constraints = std::move(remapped);
         pending_root_edits_[id] = std::move(ectx);
         notify(SceneChange::NodeModified, id);
         return emitted;

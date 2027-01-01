@@ -326,6 +326,66 @@ TEST_CASE("SK2 m1 the surface: the middle insert, the emitted map's "
     // Nothing was written: the entity count and the constraint stand.
     CHECK(s4.get_node(sk4)->sketch[0].entities.size() == 1);
 
+    // ---- THE REFUSAL IS WHOLE FOR THE LIST TOO (the click-test's
+    // morso): the operand pass runs on a COPY — a coincidence BEFORE
+    // the culprit in the authored list still addresses the entities
+    // the recipe has (the in-place pass left it shifted onto a half
+    // that was never born), and the refusal names the constraint by
+    // its render and its position with the removal route.
+    scene::Scene s4b;
+    const std::uint32_t sk4b = s4b.add_sketch_node("S");
+    for (const auto& [a, bb] :
+         {std::pair{v(-h, -h), v(h, -h)}, {v(h, -h), v(h, h)}})
+        s4b.sketch_add_entity(sk4b, 0, sdf::sketch_segment(a, bb, true));
+    s4b.sketch_set_constraints(
+        sk4b,
+        {sdf::SketchConstraint{
+             sdf::SketchConstraint::Kind::Coincidence,
+             {{0, 0}, sdf::SketchEnd::End},
+             {{0, 1}, sdf::SketchEnd::Start}, {}, {}, 0.0, 0, {}},
+         sdf::SketchConstraint{
+             sdf::SketchConstraint::Kind::Length, {}, {},
+             {0, 0}, {}, 2 * h, 0, {}}});
+    refused = false;
+    try {
+        (void)s4b.sketch_split_entity(sk4b, 0, 0, v(0.0, -h));
+    } catch (const std::runtime_error& e) {
+        refused = true;
+        const std::string what = e.what();
+        CHECK(what.find("constraint #2 of 2") != std::string::npos);
+        CHECK(what.find("the length |s0| = 1") != std::string::npos);
+        CHECK(what.find("Remove last constraint") != std::string::npos);
+    }
+    CHECK(refused);
+    const auto cons4b = s4b.sketch_constraints_of(sk4b);
+    REQUIRE(cons4b.size() == 2);
+    CHECK(cons4b[0].a.entity.entity == 0);   // untouched: END of s0...
+    CHECK(cons4b[0].b.entity.entity == 1);   // ...= START of s1, as authored
+    CHECK(cons4b[1].ea.entity == 0);
+
+    // ---- A PIN'S FIELD FOLLOWS ITS END: the start fields stay on the
+    // first half, the end fields move to the born half (the pin
+    // addresses a point through a field, never the whole).
+    scene::Scene s4c;
+    const std::uint32_t sk4c = s4c.add_sketch_node("S");
+    s4c.sketch_add_entity(sk4c, 0,
+                          sdf::sketch_segment(v(-h, -h), v(h, -h), true));
+    s4c.sketch_set_constraints(
+        sk4c,
+        {sdf::SketchConstraint{
+             sdf::SketchConstraint::Kind::Pin, {}, {}, {}, {},
+             -h, 0, {{0, 0}, 0}},                  // s0.x0
+         sdf::SketchConstraint{
+             sdf::SketchConstraint::Kind::Pin, {}, {}, {}, {},
+             h, 0, {{0, 0}, 2}}});                 // s0.x1
+    (void)s4c.sketch_split_entity(sk4c, 0, 0, v(0.0, -h));
+    const auto cons4c = s4c.sketch_constraints_of(sk4c);
+    REQUIRE(cons4c.size() == 2);
+    CHECK(cons4c[0].pin.entity.entity == 0);     // x0: the first half
+    CHECK(cons4c[0].pin.field == 0);
+    CHECK(cons4c[1].pin.entity.entity == 1);     // x1: the born half
+    CHECK(cons4c[1].pin.field == 2);
+
     // ---- THE DRAIN: the map is declared to the scene and consumed by
     // the pass; after the pass it is GONE (never serialized, never a
     // second application).

@@ -256,6 +256,64 @@ with every step). The format is untouched throughout — NO-BUMP.
   (the exception left on_fillet, the empty dialog opened, two mute
   statuses, the IndexError left _on_apply). NO-BUMP.
 
+### SK2 m1 click-test B — 2027-01-01 — The split carries the constraints that address its roots (ADR-0058)
+
+- THE MAINTAINER'S CLICK-TEST, SINTOMO B: "dopo un po' di lavoro con
+  Split compare un RuntimeError, impossibile usare split perché si
+  sono persi i constraint". THE REAL TEXT, reproduced on the canvas's
+  channel (first sighted in a seeded pseudo-random session, seed 1
+  step 12; then deterministic in the test below, on the base): "gesture
+  refused: RuntimeError:
+  Scene::sketch_split_entity: the constraint ('parallel/perpendicular'
+  on chain 2 entity 3) addresses the DIVIDED entity as a whole - the
+  split kills the whole it constrains ... Remedy: remove the
+  constraint first, or split another entity." A REGRESSION OF SK2 m1
+  (96eb165). Accertata cause, twofold: (1) the operand remap ran IN
+  PLACE over the node's constraint list and the whole-entity refusal
+  threw mid-list — the constraints before the culprit stayed SHIFTED
+  over entities that never split (after a refused split of the
+  rectangle macro's side, its first corner coincidence read s1.end =
+  s2.start on four entities: an operand out of range, a constraint the
+  solver drops from its count — the "lost" constraints); (2) the split
+  command set the canvas's session to None and let a fresh one
+  hydrate, while the session the main window registers for the node
+  (the property panel's rows, the sketch node's list, the DoF counter)
+  stayed on the pre-split list — two lists for one node, from the
+  first split on, through undo and redo.
+- THE MORSI (the constraint set declared a consumer of the root map,
+  ADR-0058): the remap is computed on a COPY and written with the
+  entities — a refusal lands whole, the list never half-shifted; the
+  refusal NAMES the constraint (the solver's render "the parallel on
+  (s0 ∥ s2)", its position "#5 of 9", the removal route as the
+  workbench has it: "4 constraint(s) follow it, and Constraints →
+  Remove last constraint takes the list's LAST — remove those
+  first"); a pin's FIELD operand follows its end (x0, y0 stay on the
+  first half; x1, y1 move to the born half — the pin addresses a
+  point, never the whole); ONE session per node re-reads the node's
+  list at every split and undo; the canvas's channel carries the
+  kernel's words without the exception's class name. The whole-entity
+  kinds still refuse on the divided root — never relaxed, no solver
+  admission nor entity-set certificate nor fillet class widened.
+- Tests first: bindings/python/tests/test_sk2_m1_click_test_split.py
+  (7: the refused split whole at three culprit positions, the named
+  refusal and the route, the kinds by name, every operand on a shifted
+  root, the pin's field, a chain of three splits) and
+  test_ui_sk2_m1_click_test_split.py (3: the macro rectangle's
+  refusal by name with node, session and DoF standing; one session per
+  node through two splits and N=6 undo/redo cycles, recipe bytes
+  identical at every revisit; a refused split between two landed ones,
+  N=4 cycles). Red on 96eb165: 5 failed / 2 passed and 3 failed → 10
+  passed; tests/unit/scene/test_sk2_m1_split.cpp gains the copy
+  discipline and the pin's field. Measured on g++-14 14.2.0 (release
+  and debug ASan/UBSan) and clang 19.1.7: doctest 1168/1168 per
+  column, ctest 2/2 per column; pytest 376 passed / 6 skipped on each
+  of the release and clang columns (the six: the frame-time row +
+  the GL pair, the environment's own; the debug column's instrumented
+  extension does not ride Python — its judging is the C++ suite). The
+  build's warnings are the pre-existing ones (nanobind's headers, the
+  binding sources: 167 debug, 34 clang; none in the files of this
+  series). NO-BUMP; tests/golden and core/io untouched.
+
 ## [v0.1.0-alpha] — 2026-10-15
 
 First tagged release of CAD_0 — a dual-representation CAD kernel (native SDF + B-Rep) in C++20 and Python, with no third-party CAD kernel dependency.

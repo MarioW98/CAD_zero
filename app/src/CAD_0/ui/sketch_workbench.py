@@ -253,6 +253,22 @@ class SketchSolverSession:
         self._flush()
         self.refresh_bill()
 
+    def rehydrate(self) -> None:
+        """The list read back from the node — the SAME session object,
+        the authored list replaced by the payload's own (the click-test
+        defect: the split command dropped the canvas's session and let
+        a fresh one hydrate, while the session the main window keeps
+        for the node — the property panel's rows, the sketch node's
+        list and the DoF counter — stayed on the pre-split list: two
+        lists for one node, one of them stale from the first split
+        on). Every holder of the session sees the node's truth: a
+        structural edit that remaps the operands (the split, its
+        undo) calls this on the ONE session instead of replacing it."""
+        self._constraints = list(
+            self._scene.sketch_constraints(self._node_id))
+        self._feedback = ""
+        self.refresh_bill()
+
     def report_refusal(self, record) -> None:
         """A pre-admission's refusal reported (the canvas's scratch
         checks and the constraint commands' honest first voice): the
